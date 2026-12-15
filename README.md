@@ -76,6 +76,9 @@ DSH 上的《轻音少女》部费挂件：**原版大茶桌**当底座，五人
 2. 该 profile 的 `package.json` 里加依赖 `"dsh-kon-fee-widget": "file:<仓库路径>"`，并加进 `dsh.profile.bundles`；
 3. **重启 DSH**（客户端包在启动时加载）。
 
+> 兼容性：支持 DSH `0.2.0-rc.1` ～ `0.3.x`（当前验证到 `0.3.0-rc.2`）。
+> DSH 大版本升级后如果插件显示 `incompatible-version`，检查 `package.json` 的 `peerDependencies` 范围是否覆盖当前版本。
+
 ### DSH Web
 
 ```bash
