@@ -35,8 +35,8 @@
 
 ### Phase 4 · 提醒 2.0（进行中，第一批已完成）
 - ✅ DSH 藏托盘场景补系统 Toast/通知：新增 `/attention {action:"toast"}`，Windows NotifyIcon 系统通知，实机验证 `notified:true`。
-- ✅ 提醒总开关 `attentionEnabled`、系统通知开关 `attentionToast`、点击行为 `attentionJump`（自动跳转 / 只唤回窗口不切会话）；设置页「提醒」行三个开关；配置文档已同步。
-- ✅ 免打扰时间段 `attentionQuietHours`（本地时间，支持跨午夜；期间只保留气泡）、按提醒类型细分开关 `attentionKinds`（权限确认/提问/计划待审）。
+- ✅ 提醒总开关 `attentionEnabled`、系统通知开关 `attentionToast`、点击行为 `attentionJump`（自动跳转 / 只唤回窗口不切会话）、提醒类型 `attentionKinds`；**设置页精简为「提醒」一个开关 + 开启后的「测试」按钮**，这些细项通过 JSON 配置。
+- ✅ 免打扰 `attentionQuietHours`（本地时间，支持跨午夜；期间只保留气泡）；**设置页精简为「免打扰」一个开关，打开写入固定 `19:00-08:00`**，要改时间编辑 JSON。
 - ✅ 点击行为可配置：自动跳转 vs 只唤回窗口不切会话（`attentionJump`）。
 - ✅ 多任务 hover/详情提示：气泡 `title` 显示最多 6 条待确认类型 + 会话标题；超过显示总数。
 
