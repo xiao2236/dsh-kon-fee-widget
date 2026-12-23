@@ -21,6 +21,9 @@
 			const PANEL_MS = 8000;
 const EGG_BEAT_MS = 1600;
 const PREVIEW_MS = 12000; // 设置页「预览气泡」的停留时长
+// 图包/皮肤切换总开关：暂时关闭（隐藏设置页下拉，挂件固定用原版素材）。
+// 素材（assets/packs/）与宿主 /packs 接口都保留，以后要恢复只需改回 true 再重新 build + deploy。
+const SKIN_PACK_ENABLED = false;
 
 			// ---------------- 配置（宿主下发；设置页管「谁坐上桌」） ----------------
 			// 默认值来自 src/defaults.json（构建时注入），不要在这里再写一份
@@ -558,10 +561,14 @@ const PREVIEW_MS = 12000; // 设置页「预览气泡」的停留时长
 				return { assets, missing };
 			}
 
-			/** 图包列表：宿主读 assets/packs.json，缺失时回退只有「原版」。 */
-			function usePacks() {
+			/** 图包列表：宿主读 assets/packs.json；关闭图包功能时不请求 /packs，保持空列表。 */
+			function usePacks(enabled = SKIN_PACK_ENABLED) {
 				const [packs, setPacks] = useState([]);
 				useEffect(() => {
+					if (!enabled) {
+						setPacks([]);
+						return undefined;
+					}
 					let live = true;
 					(async () => {
 						try {
@@ -573,7 +580,7 @@ const PREVIEW_MS = 12000; // 设置页「预览气泡」的停留时长
 						}
 					})();
 					return () => { live = false; };
-				}, []);
+				}, [enabled]);
 				return packs;
 			}
 
@@ -691,8 +698,10 @@ const PREVIEW_MS = 12000; // 设置页「预览气泡」的停留时长
 				const config = useConfig();
 				const balance = useBalance(config);
 				const { turn, today } = useTurnCost(config);
-				const packs = usePacks();
-				const activePack = useMemo(() => packs.find((pack) => pack.id === (config.skinPack || "default")) || null, [packs, config.skinPack]);
+				const packs = usePacks(SKIN_PACK_ENABLED);
+				// 关闭图包功能时忽略配置里的 skinPack，固定用原版，避免旧配置停在半成品图包上
+				const activePackId = SKIN_PACK_ENABLED ? (config.skinPack || "default") : "default";
+				const activePack = useMemo(() => packs.find((pack) => pack.id === activePackId) || null, [packs, activePackId]);
 				const packOverrides = useMemo(() => new Set(Array.isArray(activePack && activePack.overrides) ? activePack.overrides : []), [activePack]);
 				// 高清图包元信息：素材倍率、是否平滑、帧率、自定义帧序
 				const packMeta = useMemo(() => ({
@@ -702,7 +711,7 @@ const PREVIEW_MS = 12000; // 设置页「预览气泡」的停留时长
 					fps: (activePack && activePack.fps) || null,
 					animations: (activePack && activePack.animations) || null,
 				}), [activePack]);
-				const { assets, missing: assetsMissing } = useTableAssets(config.skinPack, packOverrides, packMeta);
+				const { assets, missing: assetsMissing } = useTableAssets(activePackId, packOverrides, packMeta);
 				// 谁坐桌上就切出哪几段；一个都不选时保留整张空桌
 				const visibleIds = Core.ROSTER.filter((member) => config.characters[member.id]).map((member) => member.id);
 				const seatKey = visibleIds.join(",");
@@ -1204,7 +1213,7 @@ const PREVIEW_MS = 12000; // 设置页「预览气泡」的停留时长
 
 			function FeeSettings() {
 				const config = useConfig();
-				const packs = usePacks();
+				const packs = usePacks(SKIN_PACK_ENABLED);
 				const toggleCharacter = (id) => updateConfig({ characters: { ...config.characters, [id]: !config.characters[id] } });
 				const [editing, setEditing] = useState(false);
 				const [draft, setDraft] = useState("");
@@ -1246,7 +1255,7 @@ const PREVIEW_MS = 12000; // 设置页「预览气泡」的停留时长
 								}, member.name)),
 							),
 						),
-						packs.length > 1 ? h("div", { className: "konfee-set-row konfee-set-row--pack" },
+						SKIN_PACK_ENABLED && packs.length > 1 ? h("div", { className: "konfee-set-row konfee-set-row--pack" },
 							h("b", { className: "konfee-set-label" }, "图包"),
 							h("select", {
 								className: "konfee-select",
