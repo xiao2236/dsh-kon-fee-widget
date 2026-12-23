@@ -102,7 +102,11 @@
   // 不在 DSH 窗口时是否发送 Windows 系统通知（DSH 藏托盘时也能收到）
   "attentionToast": true,
   // 点击确认气泡是否自动跳到待确认会话；false = 只唤回窗口不切会话
-  "attentionJump": true
+  "attentionJump": true,
+  // 提醒类型："approval"（权限确认）/ "question"（提问）/ "plan-review"（计划待审）
+  "attentionKinds": ["approval", "question", "plan-review"],
+  // 免打扰时间段（本地时间），格式 "HH:MM-HH:MM"，如 "23:00-08:00"；留空 = 不启用
+  "attentionQuietHours": ""
 }
 ```
 
@@ -133,6 +137,8 @@
 | `attentionEnabled` | boolean | `true` | — | 待确认提醒总开关（气泡 / 任务栏闪烁 / 系统通知） |
 | `attentionToast` | boolean | `true` | — | 不在 DSH 窗口时是否发送 Windows 系统通知（藏托盘时也能收到） |
 | `attentionJump` | boolean | `true` | — | 点击确认气泡是否自动跳到待确认会话；`false` 只唤回窗口不切会话 |
+| `attentionKinds` | array | `["approval","question","plan-review"]` | `approval` / `question` / `plan-review` 子集 | 需要提醒的待确认类型；空数组 = 都不提醒 |
+| `attentionQuietHours` | string | `""` | `HH:MM-HH:MM` 或空 | 免打扰时间段（本地时间）；期间只保留头顶气泡，不闪任务栏、不发系统通知；支持跨午夜 |
 
 ### 3.1 characters
 

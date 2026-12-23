@@ -88,7 +88,7 @@ try {
 	if (!defaults || typeof defaults !== "object" || Array.isArray(defaults)) problems.push("src/defaults.json 顶层应为对象");
 	else {
 		// 默认配置只能有这一份：客户端构建物里必须注入同一份（lib/client.js 比对已经覆盖），这里再核对必备字段
-		for (const key of ["visible", "characters", "scale", "snap", "refreshSeconds", "warnBelow", "turnBubble", "panelDurationMs", "bubbleStyle", "easterEgg", "easterEggLines", "eggLines", "eggComboChance", "eggSequential", "lang", "voice", "bubbleAreaRatio", "skinPack", "attentionEnabled", "attentionToast", "attentionJump"]) {
+		for (const key of ["visible", "characters", "scale", "snap", "refreshSeconds", "warnBelow", "turnBubble", "panelDurationMs", "bubbleStyle", "easterEgg", "easterEggLines", "eggLines", "eggComboChance", "eggSequential", "lang", "voice", "bubbleAreaRatio", "skinPack", "attentionEnabled", "attentionToast", "attentionJump", "attentionKinds", "attentionQuietHours"]) {
 			if (!(key in defaults)) problems.push(`src/defaults.json 缺少字段 ${key}`);
 		}
 		for (const id of Core.TABLE.seats.map((seat) => seat.id)) {

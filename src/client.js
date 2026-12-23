@@ -28,6 +28,11 @@ const SKIN_PACK_ENABLED = false;
 const APPROVAL_ALERT_ENABLED = true;
 const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请求连续闪
 const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答问题", "plan-review": "计划待审" };
+			const ATTENTION_KIND_IDS = ["approval", "question", "plan-review"];
+			const parseQuietHours = (value) => {
+				const match = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || ""));
+				return match ? [`${match[1]}:${match[2]}`, `${match[3]}:${match[4]}`] : ["", ""];
+			};
 
 			// ---------------- 配置（宿主下发；设置页管「谁坐上桌」） ----------------
 			// 默认值来自 src/defaults.json（构建时注入），不要在这里再写一份
@@ -137,6 +142,8 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 			let attentionToastEnabled = true;
 			let attentionJumpEnabled = true;
 			let attentionToastActive = false;
+			let attentionKinds = ATTENTION_KIND_IDS.slice();
+			let attentionQuietHours = "";
 			let attentionTestItem = null;
 			let attentionTestTimer = 0;
 			let attentionCursor = 0;
@@ -194,7 +201,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 
 			function getAttentionView() {
 				const realItems = attentionItems
-					.filter((item) => !attentionDismissed.has(item.key))
+					.filter((item) => attentionKinds.includes(item.kind) && !attentionDismissed.has(item.key))
 					.map((item) => ({ ...item, sessionTitle: lookupAttentionSessionTitle(item.sessionId) }));
 				// 设置页「测试提醒」按钮的假数据：只有真的没有待确认项时才展示
 				const visibleItems = realItems.length ? realItems : (attentionTestItem ? [attentionTestItem] : []);
@@ -225,7 +232,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 					postAttention("stop");
 					attentionFlashActive = false;
 					attentionToastActive = false;
-				} else if (!value && was && attentionItems.length > 0) {
+				} else if (!value && was && getAttentionView().count > 0) {
 					// 切到别的窗口时已经有待确认项：立刻闪任务栏并弹系统通知
 					triggerAttentionFlash();
 					triggerAttentionToast();
@@ -235,6 +242,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 
 			function triggerAttentionFlash(force = false) {
 				if (!attentionEnabled) return;
+				if (!force && isAttentionQuietNow()) return;
 				const now = Date.now();
 				if (!force && now - lastAttentionFlashAt < FLASH_COOLDOWN_MS) return;
 				lastAttentionFlashAt = now;
@@ -245,6 +253,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 
 			function triggerAttentionToast(force = false) {
 				if (!attentionEnabled || !attentionToastEnabled) return;
+				if (!force && isAttentionQuietNow()) return;
 				if (!force && attentionToastActive) return;
 				attentionToastActive = true;
 				postAttention("toast");
@@ -258,6 +267,18 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 				triggerAttentionToast(true);
 				window.clearTimeout(attentionTestTimer);
 				attentionTestTimer = window.setTimeout(() => { attentionTestItem = null; emitAttention(); }, 8000);
+			}
+
+			/** 本地时间的免打扰时间段：支持跨午夜（如 23:00-08:00）；未配置或起止相同视为关闭。 */
+			function isAttentionQuietNow() {
+				const match = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/.exec(attentionQuietHours);
+				if (!match) return false;
+				const start = Number(match[1]) * 60 + Number(match[2]);
+				const end = Number(match[3]) * 60 + Number(match[4]);
+				if (start === end) return false;
+				const now = new Date();
+				const minutes = now.getHours() * 60 + now.getMinutes();
+				return start < end ? minutes >= start && minutes < end : minutes >= start || minutes < end;
 			}
 
 			function syncAttentionPending(snapshot) {
@@ -276,8 +297,9 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 				const prevKeys = new Set(attentionItems.map((item) => item.key));
 				const stillKeys = new Set(next.map((item) => item.key));
 				attentionDismissed = new Set([...attentionDismissed].filter((key) => stillKeys.has(key)));
-				const hasNew = next.some((item) => !prevKeys.has(item.key));
-				if (!next.length) {
+				const activeNext = next.filter((item) => attentionKinds.includes(item.kind));
+				const hasNew = activeNext.some((item) => !prevKeys.has(item.key));
+				if (!activeNext.length) {
 					attentionAlerted = false;
 					attentionCursor = 0;
 					attentionToastActive = false;
@@ -293,7 +315,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 						triggerAttentionToast();
 					}
 				}
-				if (next.length && attentionCursor >= next.length) attentionCursor = 0;
+				if (activeNext.length && attentionCursor >= activeNext.length) attentionCursor = 0;
 				attentionItems = next;
 				emitAttention();
 			}
@@ -480,6 +502,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 .konfee-set-row:first-child{border-top:0}
 .konfee-set-switches{display:flex;flex-wrap:wrap;align-items:center;gap:14px;flex:1 1 auto;min-width:0}
 .konfee-set-switch{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:24px;color:inherit;cursor:pointer}
+.konfee-time{width:88px;font:inherit;font-size:12px;color:inherit;background:rgba(127,127,127,.06);border:1px solid rgba(127,127,127,.28);border-radius:8px;padding:3px 6px}
 .konfee-set-name{flex:1;min-width:0}
 .konfee-set-name b{display:block;font-size:13px;font-weight:600}
 .konfee-set-label{flex:0 0 88px;font-size:13px;font-weight:600;white-space:nowrap;line-height:26px}
@@ -991,6 +1014,8 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 					attentionEnabled = config.attentionEnabled !== false;
 					attentionToastEnabled = config.attentionToast !== false;
 					attentionJumpEnabled = config.attentionJump !== false;
+					attentionKinds = Array.isArray(config.attentionKinds) ? config.attentionKinds.slice() : ATTENTION_KIND_IDS.slice();
+					attentionQuietHours = typeof config.attentionQuietHours === "string" ? config.attentionQuietHours : "";
 					if (!attentionEnabled) {
 						attentionTestItem = null;
 						window.clearTimeout(attentionTestTimer);
@@ -1000,7 +1025,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 						}
 					}
 					emitAttention();
-				}, [config.attentionEnabled, config.attentionToast, config.attentionJump]);
+				}, [config.attentionEnabled, config.attentionToast, config.attentionJump, config.attentionKinds, config.attentionQuietHours]);
 				const balance = useBalance(config);
 				const { turn, today } = useTurnCost(config);
 				const packs = usePacks(SKIN_PACK_ENABLED);
@@ -1352,6 +1377,10 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 
 				// 小人头顶确认气泡：默认紧贴茶桌上方；账本/彩蛋已打开时往上叠，贴屏幕上沿时改为往下显示
 				const attentionTarget = attention.current || null;
+				const attentionHoverText = attention.visibleItems
+					.slice(0, 6)
+					.map((entry, index) => `${index + 1}. ${entry.kindLabel || "待确认"}${entry.sessionTitle ? ` · ${entry.sessionTitle}` : ""}`)
+					.join("\n") + (attention.visibleItems.length > 6 ? `\n… 共 ${attention.visibleItems.length} 项` : "");
 				const attentionBelow = pos.y < 210;
 				const openH = open ? Math.round(panelSize.height * bubbleScale * scaleDraft) : 0;
 				const stackAbove = panelBelow ? 0 : (open ? openH + 22 : 0) + (egg ? 48 : 0);
@@ -1481,7 +1510,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 						"data-kind": attentionTarget.kind,
 						role: "button",
 						tabIndex: 0,
-						title: "点击唤回 DSH 并跳转到需要确认的会话",
+						title: attentionHoverText || "点击前往处理",
 						style: {
 							left: `${Math.round(attentionLeft)}px`,
 							top: `${Math.round(attentionTop)}px`,
@@ -1582,6 +1611,8 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 				const config = useConfig();
 				const packs = usePacks(SKIN_PACK_ENABLED);
 				const toggleCharacter = (id) => updateConfig({ characters: { ...config.characters, [id]: !config.characters[id] } });
+				const [quietStart, quietEnd] = parseQuietHours(config.attentionQuietHours);
+				const setQuiet = (start, end) => updateConfig({ attentionQuietHours: start && end ? `${start}-${end}` : "" });
 				const [editing, setEditing] = useState(false);
 				const [draft, setDraft] = useState("");
 				const [error, setError] = useState("");
@@ -1696,6 +1727,47 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 										onChange: () => updateConfig({ attentionJump: config.attentionJump === false }),
 									}),
 								),
+							),
+						),
+						h("div", { className: "konfee-set-row" },
+							h("b", { className: "konfee-set-label" }, "提醒类型"),
+							h("div", { className: "konfee-set-switches" },
+								...ATTENTION_KIND_IDS.map((kind) => {
+									const current = Array.isArray(config.attentionKinds) ? config.attentionKinds : ATTENTION_KIND_IDS;
+									return h("label", { key: kind, className: "konfee-set-switch" },
+										h("span", null, ATTENTION_KIND_LABELS[kind]),
+										h(FeeSwitch, {
+											checked: current.includes(kind),
+											label: ATTENTION_KIND_LABELS[kind],
+											onChange: () => {
+												const active = Array.isArray(config.attentionKinds) ? config.attentionKinds : ATTENTION_KIND_IDS;
+												const next = active.includes(kind) ? active.filter((item) => item !== kind) : [...active, kind];
+												updateConfig({ attentionKinds: next });
+											},
+										}),
+									);
+								}),
+							),
+						),
+						h("div", { className: "konfee-set-row" },
+							h("b", { className: "konfee-set-label" }, "免打扰"),
+							h("div", { className: "konfee-set-switches" },
+								h("input", {
+									type: "time",
+									className: "konfee-time",
+									value: quietStart,
+									"aria-label": "免打扰开始时间",
+									onChange: (event) => setQuiet(event.target.value, quietEnd),
+								}),
+								h("span", { className: "konfee-set-switch", style: { cursor: "default" } }, "至"),
+								h("input", {
+									type: "time",
+									className: "konfee-time",
+									value: quietEnd,
+									"aria-label": "免打扰结束时间",
+									onChange: (event) => setQuiet(quietStart, event.target.value),
+								}),
+								h("span", { className: "konfee-set-switch", style: { cursor: "default", opacity: 0.65 } }, "留空关闭；期间只保留头顶气泡"),
 							),
 						),
 						h("div", { className: "konfee-set-row" },

@@ -19,5 +19,7 @@
 	"skinPack": "default",
 	"attentionEnabled": true,
 	"attentionToast": true,
-	"attentionJump": true
+	"attentionJump": true,
+	"attentionKinds": ["approval", "question", "plan-review"],
+	"attentionQuietHours": ""
 }
