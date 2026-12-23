@@ -35,6 +35,7 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 			// 默认值来自 src/defaults.json（构建时注入），不要在这里再写一份
 			const DEFAULT_CONFIG = __FEE_DEFAULT_CONFIG__;
 			const POS_KEY = "dsh-kon-fee:pos";
+			const ONBOARDING_KEY = "dsh-kon-fee:onboarded:v1";
 			const configListeners = new Set();
 			// 设置页 → 挂件 的「预览气泡」信号（设置页和挂件是两个独立挂载点）
 			const bubblePreviewListeners = new Set();
@@ -481,6 +482,7 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 .konfee-tag.is-cost{color:#b3503f;background:rgba(214,88,88,.12);border-color:rgba(214,88,88,.3)}
 .konfee-line{font-size:11px;line-height:1.55;color:#7c6752}
 .konfee-foot{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:9px;color:#a4886b}
+.konfee-model{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .konfee-status{font-size:9.5px;color:#a4886b}
 .konfee-status.tone-error{color:#c4563f}
 .konfee-spend{position:fixed;transform:translate(-50%,-100%);display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:rgba(56,44,32,.93);color:#fff6e7;font-size:11px;box-shadow:0 10px 22px rgba(40,28,16,.28);pointer-events:none;z-index:2147481912;white-space:nowrap;animation:konfee-spend-in .22s cubic-bezier(.2,1.4,.4,1)}
@@ -491,6 +493,7 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 @keyframes konfee-spend-in{from{opacity:0}to{opacity:1}}
 .konfee-egg{position:fixed;transform:translate(-50%,-100%);max-width:270px;padding:9px 13px;border-radius:14px;background:#fff8e6;border:1px solid rgba(163,131,94,.35);box-shadow:0 12px 26px rgba(60,45,30,.24);color:#5a4632;font-size:12.5px;line-height:1.5;pointer-events:none;z-index:2147481912;white-space:nowrap;animation:konfee-spend-in .22s cubic-bezier(.2,1.4,.4,1)}
 .konfee-egg.is-below{transform:translate(-50%,0)}
+.konfee-onboard{pointer-events:auto;cursor:pointer}
 .konfee-set{padding:2px 0 26px;font-size:13px;line-height:1.6;color:inherit}
 .konfee-set h2{font-size:18px;font-weight:650;margin:0 0 4px}
 .konfee-set-sub{font-size:12px;opacity:.6;margin:0 0 16px}
@@ -1059,6 +1062,9 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 				const [panelMode, setPanelMode] = useState("balance");
 				const [menuOpen, setMenuOpen] = useState(false);
 				const [egg, setEgg] = useState("");
+				const [onboardOpen, setOnboardOpen] = useState(() => {
+					try { return !localStorage.getItem(ONBOARDING_KEY); } catch { return false; }
+				});
 				const dragRef = useRef(null);
 				const panelTimer = useRef(0);
 				const scaleTimer = useRef(0);
@@ -1073,6 +1079,18 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 
 				// 外部改了 scale（比如设置页/配置文件）时同步滑杆
 				useEffect(() => { setScaleDraft(config.scale); }, [config.scale]);
+				const dismissOnboarding = useCallback(() => {
+					setOnboardOpen(false);
+					try { localStorage.setItem(ONBOARDING_KEY, "1"); } catch { /* 隐私模式下不可写 */ }
+				}, []);
+				useEffect(() => {
+					if (!onboardOpen) return undefined;
+					const timer = window.setTimeout(dismissOnboarding, 12000);
+					return () => window.clearTimeout(timer);
+				}, [onboardOpen, dismissOnboarding]);
+				useEffect(() => {
+					if (open && onboardOpen) dismissOnboarding();
+				}, [open, onboardOpen, dismissOnboarding]);
 
 				// 齿轮菜单开着时，点别处关掉
 				useEffect(() => {
@@ -1276,6 +1294,12 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 					const date = new Date(Number(stamp) || Date.now());
 					return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 				};
+				const formatTokenCount = (value) => {
+					const count = Number(value) || 0;
+					if (count >= 1e6) return `${(count / 1e6).toFixed(count >= 1e7 ? 0 : 1)}M`;
+					if (count >= 1e3) return `${(count / 1e3).toFixed(count >= 1e4 ? 0 : 1)}K`;
+					return String(count);
+				};
 				const peak = Core.priceWindow(now);
 				const status = Core.statusInfo(balance);
 				const warn = Boolean(balance.ok && balance.amount <= config.warnBelow);
@@ -1386,6 +1410,8 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 				const attentionTop = attentionBelow
 					? pos.y + size.height + 12 + stackBelow
 					: pos.y - 12 - stackAbove;
+				const onboardBelow = pos.y < 150;
+				const onboardLeft = Core.clamp(pos.x + size.width / 2, 160, Math.max(160, window.innerWidth - 160));
 
 				return h("div", { className: "konfee-root" },
 					styleElement(),
@@ -1500,6 +1526,22 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 							transformOrigin: bubbleOrigin(panelBelow),
 						},
 					}, egg) : null,
+					onboardOpen && !open && !egg && !attention.show ? h("div", {
+						className: `konfee-egg konfee-onboard${onboardBelow ? " is-below" : ""}`,
+						"data-konfee": "onboard",
+						role: "button",
+						title: "点击关闭提示",
+						style: {
+							left: `${Math.round(onboardLeft)}px`,
+							top: `${Math.round(onboardBelow ? pos.y + size.height + 10 : pos.y - 10)}px`,
+							transform: bubbleTransform(onboardBelow),
+							transformOrigin: bubbleOrigin(onboardBelow),
+						},
+						onClick: (event) => {
+							event.stopPropagation();
+							dismissOnboarding();
+						},
+					}, "点茶桌看余额 · 双击小人出彩蛋 · 右键刷新") : null,
 					attention.show && attentionTarget ? h("div", {
 						className: `konfee-panel konfee-confirm-panel is-${panelStyle}${attentionBelow ? " is-below" : ""}`,
 						"data-konfee": "confirm",
@@ -1582,6 +1624,7 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 								),
 							),
 							h("div", { className: "konfee-foot" },
+								costMode ? h("span", { className: "konfee-model", title: cost.model || "" }, `${cost.model || "未知模型"} · ${formatTokenCount(cost.tokens)} tokens`) : null,
 								h("span", { className: `konfee-status tone-${costMode ? "ok" : status.tone}` },
 									costMode ? (cost.unpriced ? "该模型暂无价目，未计入今天" : `更新于 ${padClock(cost.at)}`) : status.text),
 							),
