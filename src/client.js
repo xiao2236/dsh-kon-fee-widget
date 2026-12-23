@@ -287,10 +287,20 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 					emitAttention();
 					return;
 				}
-				// 1) 唤回 DSH 原生窗口并停止闪烁；2) 切到待确认会话
-				postAttention("focus");
-				attentionFlashActive = false;
-				try { window.focus(); } catch { /* 浏览器可能拒绝 */ }
+				// 1) 已经在前台就只停闪，不做任何 Win32 窗口操作；不在前台才唤回窗口
+				let focused = true;
+				try { focused = typeof document.hasFocus !== "function" || document.hasFocus(); } catch { focused = true; }
+				if (focused) {
+					if (attentionFlashActive) {
+						postAttention("stop");
+						attentionFlashActive = false;
+					}
+				} else {
+					postAttention("focus");
+					attentionFlashActive = false;
+					try { window.focus(); } catch { /* 浏览器可能拒绝 */ }
+				}
+				// 2) 切到待确认会话
 				try {
 					const ctx = attentionCtx;
 					const uiWorkspace = ctx && typeof ctx.get === "function" ? ctx.get("uiWorkspace") : null;
