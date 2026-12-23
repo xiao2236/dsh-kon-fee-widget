@@ -662,3 +662,59 @@ test("/attention：白名单动作校验、次数钳制与 dry-run 隔离", asyn
 		await rm(dir, { recursive: true, force: true });
 	}
 });
+
+test("每轮消耗：按模型白名单计价，非 DeepSeek/未知模型标未计价且不套 Flash 价", async () => {
+	const { mkdtemp, rm } = await import("node:fs/promises");
+	const dir = await mkdtemp(join(tmpdir(), "kon-fee-price-"));
+	const previous = process.env.KON_FEE_CONFIG;
+	const originalNow = Date.now;
+	process.env.KON_FEE_CONFIG = join(dir, "kon-fee-widget.json");
+	// 2027-01-01（元旦）10:00 北京时间 → 谷价
+	Date.now = () => Date.UTC(2027, 0, 1, 2, 0);
+	try {
+		const ctx = makeCtx({});
+		const emit = (session, event) => ctx.handlers["session/event"](session, event);
+		const run = async (id, model, provider = "dsh-opencode-go") => {
+			emit({ id }, {
+				type: "assistant/message",
+				data: {
+					turn: 1,
+					usage: { inputTokens: 1_000_000, cacheReadTokens: 0, outputTokens: 0 },
+					message: { source: { provider, model } },
+				},
+			});
+			emit({ id }, { type: "turn/end" });
+			await new Promise((done) => setTimeout(done, 10));
+			return (await callRoute(ctx.handler, "/dsh-kon-fee-widget/last-turn")).json.turn;
+		};
+
+		const v41 = await run("price-1", "deepseek-v4.1-flash");
+		assert.equal(v41.unpriced, false);
+		assert.equal(v41.amount, 1, "V4.1 Flash 按 Flash 谷价 1 元/百万");
+		assert.equal(v41.provider, "dsh-opencode-go");
+		assert.equal((await run("price-2", "deepseek-flash")).amount, 1, "官方当前模型名 deepseek-flash");
+		assert.equal((await run("price-3", "deepseek-v4-flash-vision-exp")).amount, 1, "旧视觉模型名仍按 Flash 价");
+		const pro = await run("price-4", "deepseek-v4-pro");
+		assert.equal(pro.unpriced, false);
+		assert.equal(pro.amount, 4.5, "Pro 未命中输入 4.5 元/百万");
+
+		const kimi = await run("price-5", "kimi-k3.2-flash");
+		assert.equal(kimi.unpriced, true, "非 DeepSeek 模型不套 DeepSeek 价目");
+		assert.equal(kimi.amount, 0);
+		assert.equal(kimi.tokens, 1_000_000, "token 数仍照常统计");
+		const free = await run("price-6", "hy4flash-free");
+		assert.equal(free.unpriced, true);
+		assert.equal(free.amount, 0);
+		const unknownPro = await run("price-7", "some-unknown-pro");
+		assert.equal(unknownPro.unpriced, true, "不能只凭名字含 pro 就猜价");
+		assert.equal(unknownPro.amount, 0);
+
+		const body = (await callRoute(ctx.handler, "/dsh-kon-fee-widget/last-turn")).json;
+		assert.ok(Math.abs(body.today.amount - (1 + 1 + 1 + 4.5)) < 1e-6, `今天花费只累计有价目的模型（${body.today.amount}）`);
+	} finally {
+		Date.now = originalNow;
+		if (previous === undefined) delete process.env.KON_FEE_CONFIG;
+		else process.env.KON_FEE_CONFIG = previous;
+		await rm(dir, { recursive: true, force: true });
+	}
+});

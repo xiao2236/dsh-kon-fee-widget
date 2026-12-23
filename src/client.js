@@ -424,6 +424,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 .konfee-amount.tone-warn{color:#c4563f}
 .konfee-amount.tone-error{color:#a0836a;font-size:15px;font-weight:600;transform:translateY(-2px)}
 .konfee-amount.tone-cost{color:#c4563f;font-size:34px;letter-spacing:-.01em}
+.konfee-amount.tone-unpriced{color:#a0836a;font-size:18px;font-weight:600;transform:translateY(-2px)}
 .konfee-meter{margin:0}
 .konfee-today{margin:0 0 7px;font-size:15px;font-weight:600;color:#6f5a42;font-variant-numeric:tabular-nums}
 .konfee-today-tokens{opacity:.6}
@@ -1507,8 +1508,8 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 									: h("span", { className: `konfee-tag ${peak.peak ? "is-peak" : "is-valley"}` }, peak.peak ? "高峰" : "谷价"),
 							),
 							h("div", { className: "konfee-amount-row" },
-								h("span", { className: "konfee-currency" }, costMode ? "¥" : moneyParts[0]),
-								h("b", { className: `konfee-amount tone-${costMode ? "cost" : tone}` }, costMode ? Core.formatCost(cost.amount).replace("¥", "") : moneyParts[1]),
+								h("span", { className: "konfee-currency" }, costMode ? (cost.unpriced ? "" : "¥") : moneyParts[0]),
+								h("b", { className: `konfee-amount tone-${costMode ? (cost.unpriced ? "unpriced" : "cost") : tone}` }, costMode ? (cost.unpriced ? "未计价" : Core.formatCost(cost.amount).replace("¥", "")) : moneyParts[1]),
 							),
 							h("div", { className: "konfee-today" }, `今天 ${Core.formatCost((today && today.amount) || 0)}`),
 							h("div", { className: "konfee-meter" },
@@ -1521,7 +1522,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 							),
 							h("div", { className: "konfee-foot" },
 								h("span", { className: `konfee-status tone-${costMode ? "ok" : status.tone}` },
-									costMode ? `更新于 ${padClock(cost.at)}` : status.text),
+									costMode ? (cost.unpriced ? "该模型暂无价目，未计入今天" : `更新于 ${padClock(cost.at)}`) : status.text),
 							),
 						),
 					) : null,

@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Build client
+        run: node scripts/build-client.mjs
+
+      - name: Static check
+        run: node scripts/check.mjs
+
+      - name: Unit tests
+        run: node --test test/core.test.mjs test/host.test.mjs

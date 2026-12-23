@@ -1,0 +1,52 @@
+# v0.35.0 优化工作流（可安装、可信任）
+
+> 开始日期：2026-12-23
+> 目标版本：v0.35.0（当前 package.json 已是 0.35.0，尚未 tag）
+> 原则：先修「装上不会坏、数字不会错、提醒不会漏」，再补功能。
+
+## 0. 验收标准
+
+- **安装稳定**：干净 profile 走市场/包安装后再装其他插件，本插件版本仍为 0.35.0、`/health ok:true`；运行中安装不出现 EPERM 半成品。
+- **计费可信**：已知 DeepSeek 模型按官方价目；非 DeepSeek/未知模型显示「未计价」，不累计到今日花费；测试覆盖别名、非 DeepSeek、未知模型。
+- **发布可重复**：打 `vX.Y.Z` tag 自动跑 build/check/test + 打包 tgz + 创建 GitHub Release（已具备 release workflow）。
+- **CI 保护**：push main / PR 自动跑 build/check/unit tests。
+- **文档同步**：README 计费口径、提醒行为、已知限制与实际一致。
+
+## 1. 阶段
+
+### Phase 1 · 计费准确性（已完成代码）
+- `lib/index.js`：模型白名单价目（Flash/Pro），支持官方旧名与 DSH 实际名 `deepseek-v4.1-flash`；未知/非 DeepSeek 模型不套 Flash 价，标记 `unpriced`。
+- `lib/index.js`：`lastTurn` 增加 `provider`、`unpriced`。
+- `src/client.js`：本轮消耗窗显示「未计价 / 该模型暂无价目，未计入今天」。
+- 测试：新增「按模型白名单计价，非 DeepSeek/未知模型标未计价」；无头 Edge 验证客户端展示。
+
+### Phase 2 · CI（已完成）
+- `.github/workflows/ci.yml`：push main / PR 跑 build-client、check、单测。
+- `.github/workflows/release.yml` 已在 v0.34.5 建立。
+
+### Phase 3 · 分发/安装链路（待执行，需要完全退出 DSH）
+- 备份 profile 的 `package.json`、`pnpm-lock.yaml`。
+- 本机 profile 依赖改为 `link:D:/DSH-KON/05_当前项目副本/dsh-kon-fee-widget`，退出 DSH 后 `pnpm install`，验证是链接。
+- 市场条目/安装地址改为固定版本（GitHub Release asset 或 npm），不再用 `main.tar.gz`。
+- 干净 profile 验收：安装 → 再装其他插件 → 卸载/重装 → `/health` 版本与素材正常。
+- 回滚：恢复备份并重新 install。
+
+### Phase 4 · 提醒 2.0（待执行）
+- DSH 藏托盘场景补系统 Toast/通知。
+- 提醒总开关、免打扰、提醒类型（审批/提问/计划待审）。
+- 点击行为可配置：自动跳转 vs 只唤回窗口不切会话。
+- 多任务 hover/详情提示。
+
+### Phase 5 · 设置与数据（后续）
+- 设置页常用项控件化、即时校验、保存反馈。
+- 近 7/30 天历史、月度预算、峰谷切换提醒、每轮模型/token 明细。
+- 暗色主题、字号/无障碍、首次使用引导。
+
+### Phase 6 · 内容与发布（后续）
+- 第一季 ED 梓、律向日葵发带、舞台小剧场澪动画、高清重制其余角色与椅子适配。
+- 素材版权处理（代码/素材分离或授权），再恢复皮肤切换。
+- CHANGELOG、npm、市场描述/截图同步。
+
+## 2. 进度记录
+
+- 2026-12-23：Phase 1 完成；Phase 2 完成；Phase 3 等待用户退出 DSH 后执行；Phase 4-6 待排期。

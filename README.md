@@ -134,6 +134,13 @@ dsh plugin --profile web add github:xiao2236/dsh-kon-fee-widget
 `turn/end` 时用官方价目表（Flash / Pro，谷价/高峰两档）算钱，写进当天累计与 `last-turn`。
 API key 不会下发到前端。
 
+### 计费口径（v0.35.0）
+
+- 价目来自 [DeepSeek 官方定价页](https://api-docs.deepseek.com/zh-cn/quick_start/pricing)：`deepseek-flash`（V4.1 Flash：命中 0.02/0.04、未命中 1/2、输出 4/8 元/百万 token）与 `deepseek-v4-pro`（0.15/0.3、4.5/9、13.5/27），高峰价=谷价×2。
+- 兼容官方列出的旧名 `deepseek-v4-flash`、`deepseek-v4-flash-vision-exp`，以及 DSH 里实际出现的 `deepseek-v4.1-flash`。
+- **未识别或非 DeepSeek 模型**（如 `kimi-k3.2-flash`、`hy4flash-free`、未知模型）不再套 Flash 价：本轮显示「未计价」并提示未计入今天，token 数仍照常统计。
+- 如果通过第三方 provider（如 `dsh-opencode-go`）使用模型，这里按 DeepSeek 官方价目估算，实际以 provider 账单为准。
+
 ### 审批 / 确认提醒怎么工作（v0.34.0）
 
 - **提醒来源**：客户端只读订阅 DSH 官方的 `uiSession.pendingInteractions`（待处理交互快照），覆盖 `approval`（权限确认）、`question`（提问）、`plan-review`（计划待审）。
@@ -143,7 +150,7 @@ API key 不会下发到前端。
 - **外观一致**：小人头顶的确认气泡复用账本/本轮消耗同一套卡面（跟随设置里的「气泡」样式：卡带 / 整张卡带 / 动物玩偶 / 纯色卡片），不再单独画一套橙色卡片。
 - **通用文案**：气泡只显示「有任务需要你确认」/「有 N 个任务待确认」+「点击前往处理」，不再显示工具名、问题内容或会话标题；标题字号 15px、副标题 11.5px。
 - **多个任务**：每个有待确认项的会话占一项；气泡显示总数和当前序号（如 `1 / 3`），点击按顺序跳到第 1、2、3 个，全部看过再循环；处理完的任务自动从数量里去掉。
-- **切回 DSH**：自动停止任务栏闪烁；小人头顶气泡保留，显示类型、工具/问题摘要与数量、会话标题，方便点它直达对应会话。
+- **切回 DSH**：自动停止任务栏闪烁；小人头顶气泡保留为通用提醒（不显示具体工具/会话内容），方便点它依次处理。
 - **点气泡**：如果 DSH 已经在前台（通常如此），只停闪 + 调官方 `ctx.uiWorkspace.openSession(sessionId)` 跳到对应会话（DSH 是单主视图，会替换当前会话页面）；只有 DSH 不在前台时才调宿主 `/attention { action: "focus" }` 唤回窗口（脚本会保持窗口最大化/原始大小，不会改动窗口状态）。**气泡不会在点击后消失**：只要待确认项还没被回答/处理，回来时气泡仍在；提问/计划待审还会自动重新露出问答卡片。右上角 `×` 只是临时关闭提醒气泡，不处理审批。
 - **接口**：`POST /dsh-kon-fee-widget/attention`，body `{ "action": "flash" | "stop" | "focus", "count"?: 1~30 }`，沿用前缀默认的登录认证（`auth: required`），只接受白名单动作；仅 Windows 执行 Win32 调用（通过固定 PowerShell 脚本 `FlashWindowEx` / `ShowWindow`），非 Windows 返回 `skipped`。
 - **已知边界**：

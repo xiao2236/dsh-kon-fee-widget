@@ -23,7 +23,7 @@ const ITEMS = [
 	"package.json", "cordis.patch.yml", "icon.png",
 	"LICENSE", "NOTICE", "README.md", "THIRD_PARTY_NOTICES.md", "screenshots.json",
 ];
-const SKIP = /^(\.git|node_modules|\.work|dist|\.gitignore|\.DS_Store)$/;
+const SKIP = /^(\.git|\.github|node_modules|\.work|dist|\.gitignore|\.DS_Store)$/;
 
 function option(name, fallback) {
 	const index = process.argv.indexOf(name);
