@@ -23,26 +23,8 @@ const EGG_BEAT_MS = 1600;
 const PREVIEW_MS = 12000; // 设置页「预览气泡」的停留时长
 
 			// ---------------- 配置（宿主下发；设置页管「谁坐上桌」） ----------------
-			const DEFAULT_CONFIG = {
-				visible: true,
-				characters: { mio: true, ritsu: true, yui: true, tsumugi: true, azusa: true },
-				scale: 1,
-				snap: true,
-				refreshSeconds: 60,
-				warnBelow: 5,
-				turnBubble: true,
-				panelDurationMs: 8000,
-				bubbleStyle: "cassette",
-				easterEgg: true,
-				easterEggLines: [],
-				eggLines: {},
-				eggComboChance: 0.5,
-				lang: "zh",
-				voice: true,
-				eggSequential: ["mio+ritsu"],
-				bubbleAreaRatio: 1.3,
-				skinPack: "default",
-			};
+			// 默认值来自 src/defaults.json（构建时注入），不要在这里再写一份
+			const DEFAULT_CONFIG = __FEE_DEFAULT_CONFIG__;
 			const POS_KEY = "dsh-kon-fee:pos";
 			const configListeners = new Set();
 			// 设置页 → 挂件 的「预览气泡」信号（设置页和挂件是两个独立挂载点）

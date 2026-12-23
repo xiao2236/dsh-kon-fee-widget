@@ -1,6 +1,21 @@
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createRequire } from "node:module";
 import { apply } from "../lib/index.js";
+
+const require = createRequire(import.meta.url);
+const Pkg = require("../package.json");
+const Defaults = require("../src/defaults.json");
+
+// 所有 makeCtx 都会触发启动自检；把配置/健康日志目录固定到临时目录，避免写进用户 ~/.dsh
+const sharedRoot = mkdtempSync(join(tmpdir(), "kon-fee-host-"));
+process.env.KON_FEE_CONFIG = join(sharedRoot, "kon-fee-widget.json");
+after(() => {
+	try { rmSync(sharedRoot, { recursive: true, force: true }); } catch { /* ignore */ }
+});
 
 /** 造一个假的 ctx：记录 webServer 注册的 handler 与会话事件订阅。 */
 function makeCtx({ credentials, account } = {}) {
@@ -353,4 +368,234 @@ test("图包：/packs 列表可用；?pack=stage 命中图包文件，其它文�
 	await ctx.handler({ method: "GET", url: "/dsh-kon-fee-widget/table/../../../package.json?pack=stage" }, evilRes);
 	await new Promise((done) => setTimeout(done, 100));
 	assert.equal(evilRes.status, 404, "路径穿越被拒绝");
+});
+
+test("默认配置单一来源：宿主 /config 的默认值与 src/defaults.json 完全一致", async () => {
+	const { mkdtemp, rm } = await import("node:fs/promises");
+	const dir = await mkdtemp(join(tmpdir(), "kon-fee-defaults-"));
+	const previous = process.env.KON_FEE_CONFIG;
+	process.env.KON_FEE_CONFIG = join(dir, "kon-fee-widget.json");
+	try {
+		const ctx = makeCtx({});
+		const res = await callRoute(ctx.handler, "/dsh-kon-fee-widget/config");
+		assert.equal(res.json.ok, true);
+		assert.deepEqual(res.json.config, Defaults, "宿主默认配置必须等于 src/defaults.json");
+		assert.equal(res.json.config.skinPack, "default");
+		assert.deepEqual(res.json.config.eggSequential, ["mio+ritsu"]);
+	} finally {
+		if (previous === undefined) delete process.env.KON_FEE_CONFIG;
+		else process.env.KON_FEE_CONFIG = previous;
+		await rm(dir, { recursive: true, force: true });
+	}
+});
+
+test("/health：完整安装返回 ok、版本、节假日年份和空 warnings", async () => {
+	const { mkdtemp, rm } = await import("node:fs/promises");
+	const dir = await mkdtemp(join(tmpdir(), "kon-fee-health-"));
+	const previous = process.env.KON_FEE_CONFIG;
+	process.env.KON_FEE_CONFIG = join(dir, "kon-fee-widget.json");
+	try {
+		const ctx = makeCtx({});
+		const res = await callRoute(ctx.handler, "/dsh-kon-fee-widget/health");
+		assert.equal(res.status, 200);
+		assert.equal(res.json.ok, true);
+		assert.equal(res.json.version, Pkg.version);
+		assert.deepEqual(res.json.missing, []);
+		assert.deepEqual(res.json.warnings, []);
+		assert.equal(res.json.skinPack, "default");
+		assert.deepEqual(res.json.holidayYears, ["2026", "2027"]);
+		assert.equal(res.json.packMissing, undefined);
+	} finally {
+		if (previous === undefined) delete process.env.KON_FEE_CONFIG;
+		else process.env.KON_FEE_CONFIG = previous;
+		await rm(dir, { recursive: true, force: true });
+	}
+});
+
+test("/health：warnings 校验原始配置（组合键、配音、bubbleStyle、图包）且不改写配置", async () => {
+	const { mkdtemp, readFile, rm, writeFile } = await import("node:fs/promises");
+	const dir = await mkdtemp(join(tmpdir(), "kon-fee-warnings-"));
+	const file = join(dir, "kon-fee-widget.json");
+	const raw = {
+		visible: true,
+		bubbleStyle: "neon",
+		eggSequential: ["mio+ritsu", "mio+ghost", "ritsu+ritsu", "+", 42],
+		eggLines: {
+			mio: [
+				{ zh: "有配音", voice: "balcony/balcony-01-ritsu.wav" },
+				{ zh: "缺配音", voice: "not-there.wav" },
+				{ zh: "越界", voice: "../../package.json" },
+			],
+			"yui+ghost": ["坏键"],
+		},
+		skinPack: "nope-pack",
+	};
+	const originalText = JSON.stringify(raw);
+	await writeFile(file, originalText, "utf8");
+	const previous = process.env.KON_FEE_CONFIG;
+	process.env.KON_FEE_CONFIG = file;
+	try {
+		const ctx = makeCtx({});
+		const res = await callRoute(ctx.handler, "/dsh-kon-fee-widget/health");
+		assert.equal(res.json.ok, true, "配置告警不影响 ok（安装素材仍完整）");
+		const codes = res.json.warnings.map((warning) => warning.code);
+		assert.equal(codes.filter((code) => code === "bubble-style-invalid").length, 1);
+		assert.equal(codes.filter((code) => code === "egg-sequential-invalid").length, 4, "mio+ghost / ritsu+ritsu / + / 42 各一条");
+		assert.equal(codes.filter((code) => code === "egg-lines-invalid-key").length, 1);
+		assert.equal(codes.filter((code) => code === "egg-voice-missing").length, 2, "缺文件与越界各一条；存在的 balcony 配音不报警");
+		assert.equal(codes.filter((code) => code === "skin-pack-missing").length, 1);
+		assert.equal(res.json.warnings.length, 9);
+		assert.equal(res.json.packMissing, "nope-pack");
+		assert.ok(res.json.warnings.every((warning) => typeof warning.code === "string" && typeof warning.message === "string" && warning.message.length > 0));
+		assert.equal(await readFile(file, "utf8"), originalText, "/health 只读，不改写用户配置");
+
+		const config = await callRoute(ctx.handler, "/dsh-kon-fee-widget/config");
+		assert.equal(config.json.config.bubbleStyle, "cassette", "运行配置仍按原规则回退");
+	} finally {
+		if (previous === undefined) delete process.env.KON_FEE_CONFIG;
+		else process.env.KON_FEE_CONFIG = previous;
+		await rm(dir, { recursive: true, force: true });
+	}
+});
+
+test("/health：坏 JSON 配置按默认运行、给出 config-invalid 警告且不改写文件（启动自检也不改）", async () => {
+	const { mkdtemp, readFile, rm, writeFile } = await import("node:fs/promises");
+	const dir = await mkdtemp(join(tmpdir(), "kon-fee-badjson-"));
+	const file = join(dir, "kon-fee-widget.json");
+	const broken = "{ 这不是 json";
+	const logFile = join(dir, "kon-fee-health.log");
+	await writeFile(file, broken, "utf8");
+	const previous = process.env.KON_FEE_CONFIG;
+	process.env.KON_FEE_CONFIG = file;
+	try {
+		const ctx = makeCtx({});
+		// 等启动自检把日志写出来（证明自检已跑完），配置必须保持原样
+		let logged = false;
+		for (let attempt = 0; attempt < 200 && !logged; attempt += 1) {
+			try {
+				const text = await readFile(logFile, "utf8");
+				logged = text.includes('"event":"startup"') && text.includes('"config-invalid"');
+			} catch {
+				/* 还没写出来 */
+			}
+			if (!logged) await new Promise((done) => setTimeout(done, 25));
+		}
+		assert.equal(logged, true, "启动自检应在日志里记录 config-invalid");
+		assert.equal(await readFile(file, "utf8"), broken, "启动自检不能改写坏配置");
+
+		const res = await callRoute(ctx.handler, "/dsh-kon-fee-widget/health");
+		assert.equal(res.json.ok, true);
+		const warning = res.json.warnings.find((item) => item.code === "config-invalid");
+		assert.ok(warning, "应报告 config-invalid");
+		assert.match(warning.message, /JSON/);
+		assert.equal(res.json.skinPack, "default", "按默认配置运行");
+		assert.equal(await readFile(file, "utf8"), broken, "/health 也不能改写坏配置");
+	} finally {
+		if (previous === undefined) delete process.env.KON_FEE_CONFIG;
+		else process.env.KON_FEE_CONFIG = previous;
+		await rm(dir, { recursive: true, force: true });
+	}
+});
+
+test("/health：非法 skinPack 与非对象顶层配置只告警、不改写文件", async () => {
+	const { mkdtemp, readFile, rm, writeFile } = await import("node:fs/promises");
+	const dir = await mkdtemp(join(tmpdir(), "kon-fee-badconfig-"));
+	const file = join(dir, "kon-fee-widget.json");
+	const previous = process.env.KON_FEE_CONFIG;
+	process.env.KON_FEE_CONFIG = file;
+	try {
+		const ctx = makeCtx({});
+		const rawPack = JSON.stringify({ skinPack: "../evil", bubbleStyle: "cassette" });
+		await writeFile(file, rawPack, "utf8");
+		const badPack = await callRoute(ctx.handler, "/dsh-kon-fee-widget/health");
+		assert.ok(badPack.json.warnings.some((warning) => warning.code === "skin-pack-invalid"));
+		assert.equal(badPack.json.warnings.some((warning) => warning.code === "skin-pack-missing"), false, "非法 id 回退 default 后不应再报目录缺失");
+		assert.equal(badPack.json.skinPack, "default");
+		assert.equal(await readFile(file, "utf8"), rawPack, "不改写非法 skinPack 配置");
+
+		const rawArray = "[1, 2, 3]";
+		await writeFile(file, rawArray, "utf8");
+		const badTop = await callRoute(ctx.handler, "/dsh-kon-fee-widget/health");
+		assert.ok(badTop.json.warnings.some((warning) => warning.code === "config-invalid" && /顶层/.test(warning.message)));
+		assert.equal(badTop.json.skinPack, "default");
+		assert.equal(await readFile(file, "utf8"), rawArray, "不改写非对象顶层配置");
+	} finally {
+		if (previous === undefined) delete process.env.KON_FEE_CONFIG;
+		else process.env.KON_FEE_CONFIG = previous;
+		await rm(dir, { recursive: true, force: true });
+	}
+});
+
+test("启动自检：apply 时写 kon-fee-health.log（JSONL，含缺失/告警/节假日年份）", async () => {
+	const { mkdtemp, readFile, rm, writeFile } = await import("node:fs/promises");
+	const dir = await mkdtemp(join(tmpdir(), "kon-fee-startup-"));
+	const file = join(dir, "kon-fee-widget.json");
+	const logFile = join(dir, "kon-fee-health.log");
+	await writeFile(file, JSON.stringify({ bubbleStyle: "bad-style", eggLines: { mio: [{ zh: "x", voice: "missing.wav" }] } }), "utf8");
+	const previous = process.env.KON_FEE_CONFIG;
+	process.env.KON_FEE_CONFIG = file;
+	try {
+		makeCtx({});
+		let entry = null;
+		for (let attempt = 0; attempt < 200 && !entry; attempt += 1) {
+			try {
+				const lines = (await readFile(logFile, "utf8")).trim().split("\n").filter(Boolean);
+				if (lines.length) entry = JSON.parse(lines[0]);
+			} catch {
+				/* 还没写出来 */
+			}
+			if (!entry) await new Promise((done) => setTimeout(done, 25));
+		}
+		assert.ok(entry, "启动后应写出 kon-fee-health.log");
+		assert.equal(entry.event, "startup");
+		assert.equal(entry.version, Pkg.version);
+		assert.equal(entry.ok, true);
+		assert.deepEqual(entry.missing, []);
+		assert.deepEqual(entry.holidayYears, ["2026", "2027"]);
+		assert.deepEqual(entry.packs, ["default", "stage", "ed1", "ed2", "hd"]);
+		const codes = entry.warnings.map((warning) => warning.code);
+		assert.ok(codes.includes("bubble-style-invalid"));
+		assert.ok(codes.includes("egg-voice-missing"));
+	} finally {
+		if (previous === undefined) delete process.env.KON_FEE_CONFIG;
+		else process.env.KON_FEE_CONFIG = previous;
+		await rm(dir, { recursive: true, force: true });
+	}
+});
+
+test("每轮消耗：2027 节假日按谷价结算、节后工作日按高峰价结算（宿主复用 core 节假日表）", async () => {
+	const { mkdtemp, rm } = await import("node:fs/promises");
+	const dir = await mkdtemp(join(tmpdir(), "kon-fee-holiday-"));
+	const previous = process.env.KON_FEE_CONFIG;
+	const originalNow = Date.now;
+	process.env.KON_FEE_CONFIG = join(dir, "kon-fee-widget.json");
+	try {
+		const ctx = makeCtx({});
+		const emit = (session, event) => ctx.handlers["session/event"](session, event);
+		const flashMillion = (turn) => ({
+			type: "assistant/message",
+			data: { turn, usage: { inputTokens: 1_000_000, cacheReadTokens: 0, outputTokens: 0 }, message: { source: { model: "deepseek-v4-flash" } } },
+		});
+
+		// 2027-01-01（周五）10:00 北京时间 = 02:00Z，元旦假期 → 谷价 1 元/百万
+		Date.now = () => Date.UTC(2027, 0, 1, 2, 0);
+		emit({ id: "h1" }, flashMillion(1));
+		emit({ id: "h1" }, { type: "turn/end" });
+		const holiday = (await callRoute(ctx.handler, "/dsh-kon-fee-widget/last-turn")).json.turn;
+		assert.equal(holiday.peak, false);
+		assert.equal(holiday.amount, 1);
+
+		// 2027-01-04（周一）10:00 北京时间 = 02:00Z，节后上班 → 高峰价 2 元/百万
+		Date.now = () => Date.UTC(2027, 0, 4, 2, 0);
+		emit({ id: "h2" }, flashMillion(1));
+		emit({ id: "h2" }, { type: "turn/end" });
+		const workday = (await callRoute(ctx.handler, "/dsh-kon-fee-widget/last-turn")).json.turn;
+		assert.equal(workday.peak, true);
+		assert.equal(workday.amount, 2);
+	} finally {
+		Date.now = originalNow;
+		if (previous === undefined) delete process.env.KON_FEE_CONFIG;
+		else process.env.KON_FEE_CONFIG = previous;
+		await rm(dir, { recursive: true, force: true });
+	}
 });

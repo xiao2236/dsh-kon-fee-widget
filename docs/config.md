@@ -66,6 +66,10 @@
   // 人少时桌子会变短，气泡也跟着变小。
   "bubbleAreaRatio": 1.3,
 
+  // ── 图包 ──────────────────────────────────────────────────
+  // 设置页「图包」下拉可切换；这里写当前选中的图包 id（见 assets/packs.json）。
+  "skinPack": "default",
+
   // ── 双击彩蛋 ──────────────────────────────────────────────
   // 双击茶桌是否弹一句台词。
   "easterEgg": true,
@@ -83,6 +87,8 @@
   // 组合台词触发概率 0 ~ 1（默认 0.5 = 一半几率）。
   // 没命中时退回「在场某一个人的单人台词」；单人在场时永远只出本人台词。
   "eggComboChance": 0.5,
+  // 按剧本顺序播放的组合（点一次播一句，不随机）；键写 "id+id"。
+  "eggSequential": ["mio+ritsu"],
   // 台词语言："zh" 中文 / "ja" 日文。只写一种语言的条目会两边都出。
   "lang": "zh",
   // 有配音文件时是否播放；语音文件放到插件目录 assets/voices/ 下（mp3/ogg/wav/m4a）。
@@ -194,10 +200,11 @@
 下一次读取自动回默认，并把文件重写成带注释的默认内容，不会把挂件弄挂。
 
 **Q：挂件突然完全不显示了？**
-先看安装副本有没有缺文件：`node scripts/verify-install.mjs <安装目录>`，或访问 `GET /dsh-kon-fee-widget/health`（返回 `{ ok, missing, version }`）。最常见的坑是 `assets/table/` 整目录没拷过去——画布拿不到贴图就全空，看起来像"挂件消失"，而宿主接口仍然正常。
+先看安装副本有没有缺文件：`node scripts/verify-install.mjs <安装目录>`，或访问 `GET /dsh-kon-fee-widget/health`（返回 `{ ok, missing, version, warnings, holidayYears }`）。最常见的坑是 `assets/table/` 整目录没拷过去——画布拿不到贴图就全空，看起来像"挂件消失"，而宿主接口仍然正常。
+每次启动插件还会把同一份健康报告追加到 `~/.dsh/kon-fee-health.log`（JSONL），白屏时可以直接看这个文件里的 `missing`。`ok` 只表示安装素材完整；`warnings` 列出配置问题（不合法 `bubbleStyle` / `skinPack`、`eggSequential` 含未知角色、`eggLines[*].voice` 文件不存在、`skinPack` 目录缺失、节假日表未覆盖当前年份、配置文件坏 JSON 或顶层不是对象），不影响 `ok`。`/health` 与启动自检对配置是只读的：坏配置文件只告警、按默认值运行，不会被覆盖；原有 `/config`、`/packs` 等接口仍按原逻辑读取配置（坏 JSON 会在那里回退并重写）。
 
 **Q：节假日的价格怎么算？**
-工作日 9:00–12:00、14:00–18:00 高峰，其余谷时；周末全天谷价；**法定节假日全天谷价**（`src/core.cjs` 与 `lib/index.js` 里的 `HOLIDAY_VALLEY` 表，目前覆盖 2026 年）。每年 11 月国务院公布次年安排后需要补表，否则次年节假日会按高峰算。
+工作日 9:00–12:00、14:00–18:00 高峰，其余谷时；周末全天谷价；**法定节假日全天谷价**（表只在 `src/core.cjs` 的 `HOLIDAY_VALLEY` 维护，宿主复用 core 的判定，目前覆盖 2026–2027 年）。每年 11 月国务院公布次年安排后需要补表，否则次年节假日会按高峰算。
 
 **Q：`scale` 和 `bubbleAreaRatio` 冲突吗？**
 不冲突：`scale` 是整体缩放（连气泡一起），`bubbleAreaRatio` 只决定气泡相对桌子的大小。

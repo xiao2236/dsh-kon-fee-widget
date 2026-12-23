@@ -1,0 +1,20 @@
+{
+	"visible": true,
+	"characters": { "mio": true, "ritsu": true, "yui": true, "tsumugi": true, "azusa": true },
+	"scale": 1,
+	"snap": true,
+	"refreshSeconds": 60,
+	"warnBelow": 5,
+	"turnBubble": true,
+	"panelDurationMs": 8000,
+	"bubbleStyle": "cassette",
+	"easterEgg": true,
+	"easterEggLines": [],
+	"eggLines": {},
+	"eggComboChance": 0.5,
+	"eggSequential": ["mio+ritsu"],
+	"lang": "zh",
+	"voice": true,
+	"bubbleAreaRatio": 1.3,
+	"skinPack": "default"
+}

@@ -62,6 +62,7 @@ for (const rel of [
 	"icon.png",
 	"src/core.cjs",
 	"src/client.js",
+	"src/defaults.json",
 	"lib/index.js",
 	"lib/client.js",
 	"assets/ui/cassette.png",
@@ -81,6 +82,26 @@ for (const rel of [
 ]) {
 	await mustExist(rel);
 }
+
+try {
+	const defaults = JSON.parse(await readFile(join(root, "src/defaults.json"), "utf8"));
+	if (!defaults || typeof defaults !== "object" || Array.isArray(defaults)) problems.push("src/defaults.json 顶层应为对象");
+	else {
+		// 默认配置只能有这一份：客户端构建物里必须注入同一份（lib/client.js 比对已经覆盖），这里再核对必备字段
+		for (const key of ["visible", "characters", "scale", "snap", "refreshSeconds", "warnBelow", "turnBubble", "panelDurationMs", "bubbleStyle", "easterEgg", "easterEggLines", "eggLines", "eggComboChance", "eggSequential", "lang", "voice", "bubbleAreaRatio", "skinPack"]) {
+			if (!(key in defaults)) problems.push(`src/defaults.json 缺少字段 ${key}`);
+		}
+		for (const id of Core.TABLE.seats.map((seat) => seat.id)) {
+			if (defaults.characters?.[id] !== true) problems.push(`src/defaults.json 的 characters.${id} 应为 true`);
+		}
+		notes.push("默认配置：src/defaults.json（宿主与客户端共用）");
+	}
+} catch (error) {
+	problems.push(`src/defaults.json 读取失败：${error.message}`);
+}
+
+const holidayYears = [...new Set(Object.keys(Core.HOLIDAY_VALLEY || {}).map((key) => key.slice(0, 4)))].sort();
+notes.push(`法定节假日覆盖：${holidayYears.join("/") || "无"}`);
 
 const hostPrefix = host.match(/const PREFIX = "([^"]+)"/)?.[1];
 const clientBase = client.match(/const ASSET_BASE = "([^"]+)"/)?.[1];

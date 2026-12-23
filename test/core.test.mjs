@@ -181,6 +181,8 @@ test("双击彩蛋：单人只出本人台词，组合按概率触发，键顺�
 	assert.equal(builtin[17 % builtin.length], builtin[0], "第 18 次点回到第 1 句");
 	// 键顺序无关
 	assert.equal(Core.sequentialPool("ritsu+mio", {}).length, 17);
+	// 大小写也无关（配置里写成 Mio+Ritsu 也要能进内置剧本）
+	assert.equal(Core.sequentialPool("Mio+Ritsu", {}).length, 17);
 	// 自定义优先
 	assert.equal(Core.sequentialPool("mio+ritsu", { "ritsu+mio": [{ zh: "自定义一句" }] })[0].zh, "自定义一句");
 	// 17 段配音必须都在仓库里
@@ -250,4 +252,53 @@ test("组合盒：把探出桌子两端的人物算进盒子，贴边不被裁",
 	const middleGone = Core.frameBounds(Core.layoutSegments(["mio", "ritsu", "tsumugi", "azusa"]));
 	assert.equal(middleGone.width, 236, "抽掉中间的人时两头都在桌内，盒子就是桌子");
 	assert.equal(middleGone.offset, 0);
+});
+
+test("2027 法定节假日：官方 29 天全天谷价，节后工作日恢复高峰", () => {
+	const at = (iso) => Core.priceWindow(new Date(iso));
+	const holidays2027 = Object.keys(Core.HOLIDAY_VALLEY).filter((key) => key.startsWith("2027-"));
+	assert.equal(holidays2027.length, 29, "元旦 3 + 春节 9 + 清明 3 + 劳动节 5 + 端午 1 + 中秋 1 + 国庆 7");
+	assert.deepEqual(holidays2027.sort(), [
+		"2027-01-01", "2027-01-02", "2027-01-03",
+		"2027-02-05", "2027-02-06", "2027-02-07", "2027-02-08", "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12", "2027-02-13",
+		"2027-04-03", "2027-04-04", "2027-04-05",
+		"2027-05-01", "2027-05-02", "2027-05-03", "2027-05-04", "2027-05-05",
+		"2027-06-09",
+		"2027-09-15",
+		"2027-10-01", "2027-10-02", "2027-10-03", "2027-10-04", "2027-10-05", "2027-10-06", "2027-10-07",
+	]);
+	assert.deepEqual([...new Set(Object.keys(Core.HOLIDAY_VALLEY).map((key) => key.slice(0, 4)))].sort(), ["2026", "2027"]);
+
+	// 2027 元旦：1/1（周五）10:00 北京 = 02:00Z，谷价；下个切换是 1/4（周一）09:00
+	const newYear = at("2027-01-01T02:00:00Z");
+	assert.equal(newYear.peak, false);
+	assert.match(newYear.detail, /节假日/);
+	assert.equal(newYear.nextPeak, true);
+	assert.equal(new Date(newYear.nextAt).toISOString(), "2027-01-04T01:00:00.000Z");
+	assert.equal(newYear.remainMs, 71 * 3600 * 1000);
+	assert.equal(at("2027-01-04T01:00:00Z").peak, true, "1/4 周一 09:00 恢复高峰");
+
+	// 春节：2/5（除夕，周五）至 2/13（周六）共 9 天谷价；2/15 周一恢复高峰
+	assert.equal(at("2027-02-05T02:00:00Z").peak, false);
+	assert.equal(at("2027-02-13T02:00:00Z").peak, false);
+	assert.equal(at("2027-02-14T02:00:00Z").peak, false, "2/14 周日调休上班仍按周末谷价");
+	assert.equal(at("2027-02-15T02:00:00Z").peak, true);
+
+	// 清明 4/3–4/5；5/6 周四恢复
+	assert.equal(at("2027-04-05T02:00:00Z").peak, false);
+	assert.equal(at("2027-04-06T02:00:00Z").peak, true);
+
+	// 劳动节 5/1–5/5；5/6 周四恢复
+	assert.equal(at("2027-05-05T02:00:00Z").peak, false);
+	assert.equal(at("2027-05-06T02:00:00Z").peak, true);
+
+	// 端午 6/9 一天、中秋 9/15 一天；次日恢复
+	assert.equal(at("2027-06-09T02:00:00Z").peak, false);
+	assert.equal(at("2027-06-10T02:00:00Z").peak, true);
+	assert.equal(at("2027-09-15T02:00:00Z").peak, false);
+	assert.equal(at("2027-09-16T02:00:00Z").peak, true);
+
+	// 国庆 10/1–10/7；10/8 周五恢复
+	assert.equal(at("2027-10-07T02:00:00Z").peak, false);
+	assert.equal(at("2027-10-08T02:00:00Z").peak, true);
 });

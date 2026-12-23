@@ -22,7 +22,7 @@ DSH 上的《轻音少女》部费挂件：**原版大茶桌**当底座，五人
 | 语音 | 台词可带 `voice` 文件名，播放 `assets/voices/` 下的音频；齿轮菜单可关 | — |
 | 剧本连播 | 律+澪同时在桌时，双击进入「阳台相会」剧本：**点一次播一句**（共 17 句，按顺序、不随机，带配音），播完循环；17 句内置在代码里，配置留空即可用 | — |
 | 人物可勾选 | 设置页五个按钮，关掉谁就连它那段桌子一起收起；全关则整桌不显示 | [截图](docs/screenshots/08-settings.png) |
-| 图包切换 | 设置页「图包」一排按钮，整套替换人物/桌子素材；缺的文件自动回退原版（`assets/packs/<id>/` + `packs.json`） | — |
+| 图包切换 | 设置页「图包」下拉选择，整套替换人物/桌子素材；缺的文件自动回退原版（`assets/packs/<id>/` + `packs.json`） | — |
 | 拖拽 / 吸附 / Q 弹 | 拖动挪位置，边缘 24px 内自动贴边，按下有回弹 | — |
 | 齿轮菜单 | 右上角齿轮：大小滑杆 + 声音开关 + 回到右下角 | [截图](docs/screenshots/07-gear-menu.png) |
 | 气泡可切换 | 设置页「气泡」下拉选四种卡面，旁边按钮可**当场预览**（会真的弹一次账本） | 见截图 |
@@ -76,7 +76,7 @@ DSH 上的《轻音少女》部费挂件：**原版大茶桌**当底座，五人
 2. 该 profile 的 `package.json` 里加依赖 `"dsh-kon-fee-widget": "file:<仓库路径>"`，并加进 `dsh.profile.bundles`；
 3. **重启 DSH**（客户端包在启动时加载）。
 
-> 兼容性：支持 DSH `0.2.0-rc.1` ～ `0.3.x`（当前验证到 `0.3.0-rc.2`）。
+> 兼容性：支持 DSH `0.2.0-rc.1` ～ `0.3.x`（当前验证到 `0.3.0-rc.3`）。
 > DSH 大版本升级后如果插件显示 `incompatible-version`，检查 `package.json` 的 `peerDependencies` 范围是否覆盖当前版本。
 
 ### DSH Web
@@ -105,9 +105,11 @@ dsh plugin --profile web add github:xiao2236/dsh-kon-fee-widget
   "panelDurationMs": 8000,
   "bubbleStyle": "cassette",
   "bubbleAreaRatio": 1.3,
+  "skinPack": "default",
   "easterEgg": true,
   "eggLines": {},
   "eggComboChance": 0.5,
+  "eggSequential": ["mio+ritsu"],
   "lang": "zh",
   "voice": true,
   "easterEggLines": []
@@ -145,8 +147,11 @@ npm run deploy:dry              # 只拷贝+校验，不替换
 npm run pack:dist               # 打 dist/dsh-kon-fee-widget-<版本>.tgz（可挂 Release / 给 npm 装）
 npm run release                 # build + check + test + pack + deploy 一条龙
 node scripts/verify-install.mjs <安装目录>  # 单独校验某个安装副本是否漏文件
-curl http://127.0.0.1:<端口>/dsh-kon-fee-widget/health  # 安装完整性：{ ok, missing[], version }
+curl http://127.0.0.1:<端口>/dsh-kon-fee-widget/health  # 健康检查：{ ok, missing[], version, warnings[], holidayYears[] }
 ```
+
+> 启动自检会把同一份健康报告追加到 `~/.dsh/kon-fee-health.log`（JSONL，每次启动一行）。
+> `ok` 只表示安装素材完整；`warnings[]` 列出配置问题（不合法 `bubbleStyle`、`eggSequential` 含未知角色、`eggLines[*].voice` 文件不存在、`skinPack` 目录缺失、节假日表未覆盖当前年份）。
 
 > 部署为什么要「原子」：直接删目录再拷到运行中的插件目录，Windows 文件占用或杀软扫描会让部分文件复制失败，
 > 结果是一个缺 `assets/table/` 的半成品——canvas 拿不到贴图，表现就是「挂件完全不显示」，而宿主接口照常返回 200。
