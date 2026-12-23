@@ -242,7 +242,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 
 			function triggerAttentionFlash(force = false) {
 				if (!attentionEnabled) return;
-				if (!force && isAttentionQuietNow()) return;
+				if (isAttentionQuietNow()) return;
 				const now = Date.now();
 				if (!force && now - lastAttentionFlashAt < FLASH_COOLDOWN_MS) return;
 				lastAttentionFlashAt = now;
@@ -253,7 +253,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 
 			function triggerAttentionToast(force = false) {
 				if (!attentionEnabled || !attentionToastEnabled) return;
-				if (!force && isAttentionQuietNow()) return;
+				if (isAttentionQuietNow()) return;
 				if (!force && attentionToastActive) return;
 				attentionToastActive = true;
 				postAttention("toast");
