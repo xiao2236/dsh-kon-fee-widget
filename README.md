@@ -73,9 +73,19 @@ DSH 上的《轻音少女》部费挂件：**原版大茶桌**当底座，五人
 
 ### 桌面客户端（Electron）
 
-1. 把本仓库复制到 `%USERPROFILE%\.dsh\profiles\desktop\node_modules\dsh-kon-fee-widget`；
-2. 该 profile 的 `package.json` 里加依赖 `"dsh-kon-fee-widget": "file:<仓库路径>"`，并加进 `dsh.profile.bundles`；
-3. **重启 DSH**（客户端包在启动时加载）。
+**普通安装（推荐）**
+
+1. 从 [GitHub Releases](https://github.com/xiao2236/dsh-kon-fee-widget/releases) 下载固定版本资产，例如 `dsh-kon-fee-widget-0.35.0.tgz`；
+2. 在 DSH 插件市场/插件管理器中安装该 tgz，或 `dsh plugin add <tgz 路径>`；
+3. 重启 DSH；访问 `/dsh-kon-fee-widget/health` 确认 `ok:true` 与版本号。
+
+> 不要用可变的 `main.tar.gz` 作为安装源：pnpm 的 lockfile 会缓存旧版本，装其他插件时可能把本插件回滚到旧版。
+
+**本机开发（link 模式）**
+
+- 把 profile 依赖改为 `"dsh-kon-fee-widget": "link:<仓库路径>"`（本机为 `link:D:/DSH-KON/05_当前项目副本/dsh-kon-fee-widget`），加进 `dsh.profile.bundles`；
+- 可运行 `scripts/switch-profile-link.cmd`（会要求先完全退出 DSH；含备份、pnpm install、junction 校验、失败回滚）；
+- 之后改代码只需 `node scripts/build-client.mjs`；改宿主/客户端后重启 DSH。
 
 > 兼容性：支持 DSH `0.2.0-rc.1` ～ `0.3.x`（当前验证到 `0.3.0-rc.3`）。
 > DSH 大版本升级后如果插件显示 `incompatible-version`，检查 `package.json` 的 `peerDependencies` 范围是否覆盖当前版本。
