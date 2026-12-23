@@ -133,6 +133,10 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 			let attentionWindowFocused = true;
 			let attentionFlashActive = false;
 			let lastAttentionFlashAt = 0;
+			let attentionEnabled = true;
+			let attentionToastEnabled = true;
+			let attentionJumpEnabled = true;
+			let attentionToastActive = false;
 			let attentionTestItem = null;
 			let attentionTestTimer = 0;
 			let attentionCursor = 0;
@@ -202,7 +206,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 					count,
 					currentIndex,
 					current: visibleItems[currentIndex] || null,
-					show: count > 0,
+					show: attentionEnabled && count > 0,
 				};
 			}
 
@@ -220,14 +224,17 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 					// 切回 DSH 窗口：停止任务栏闪烁（气泡保留，方便点它跳到具体会话）
 					postAttention("stop");
 					attentionFlashActive = false;
+					attentionToastActive = false;
 				} else if (!value && was && attentionItems.length > 0) {
-					// 切到别的窗口时已经有待确认项：立刻闪任务栏提醒
+					// 切到别的窗口时已经有待确认项：立刻闪任务栏并弹系统通知
 					triggerAttentionFlash();
+					triggerAttentionToast();
 				}
 				emitAttention();
 			}
 
 			function triggerAttentionFlash(force = false) {
+				if (!attentionEnabled) return;
 				const now = Date.now();
 				if (!force && now - lastAttentionFlashAt < FLASH_COOLDOWN_MS) return;
 				lastAttentionFlashAt = now;
@@ -236,11 +243,19 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 				postAttention("flash", 6);
 			}
 
+			function triggerAttentionToast(force = false) {
+				if (!attentionEnabled || !attentionToastEnabled) return;
+				if (!force && attentionToastActive) return;
+				attentionToastActive = true;
+				postAttention("toast");
+			}
+
 			function triggerAttentionTest() {
 				attentionTestItem = { sessionId: "__test__", kind: "approval", kindLabel: "测试提醒", detail: "这是一条测试提醒", key: `test:${Date.now()}`, test: true };
 				attentionAlerted = true;
 				emitAttention();
 				triggerAttentionFlash(true);
+				triggerAttentionToast(true);
 				window.clearTimeout(attentionTestTimer);
 				attentionTestTimer = window.setTimeout(() => { attentionTestItem = null; emitAttention(); }, 8000);
 			}
@@ -265,6 +280,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 				if (!next.length) {
 					attentionAlerted = false;
 					attentionCursor = 0;
+					attentionToastActive = false;
 					if (attentionFlashActive) {
 						postAttention("stop");
 						attentionFlashActive = false;
@@ -272,7 +288,9 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 				} else if (!attentionWindowFocused) {
 					// 不在 DSH 窗口时有待确认项 → 新出现的请求触发闪任务栏（带冷却）
 					if (hasNew) {
+						attentionToastActive = false;
 						triggerAttentionFlash();
+						triggerAttentionToast();
 					}
 				}
 				if (next.length && attentionCursor >= next.length) attentionCursor = 0;
@@ -310,29 +328,31 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 					try { window.focus(); } catch { /* 浏览器可能拒绝 */ }
 				}
 				// 2) 切到待确认会话
-				try {
-					const ctx = attentionCtx;
-					const uiWorkspace = ctx && typeof ctx.get === "function" ? ctx.get("uiWorkspace") : null;
-					if (uiWorkspace && typeof uiWorkspace.openSession === "function") {
-						uiWorkspace.openSession(item.sessionId);
-					}
-					// 提问/计划待审：切过去后主动把问答卡片重新露出来（防止切会话时卡片被隐藏）
-					if (item.callId) {
-						const panels = ctx && typeof ctx.get === "function" ? ctx.get("userQuestionPanels") : null;
-						if (panels && typeof panels.reveal === "function") {
-							try { panels.reveal(item.sessionId, item.callId); } catch { /* 卡片已显示或已结束 */ }
+				if (attentionJumpEnabled) {
+					try {
+						const ctx = attentionCtx;
+						const uiWorkspace = ctx && typeof ctx.get === "function" ? ctx.get("uiWorkspace") : null;
+						if (uiWorkspace && typeof uiWorkspace.openSession === "function") {
+							uiWorkspace.openSession(item.sessionId);
 						}
+						// 提问/计划待审：切过去后主动把问答卡片重新露出来（防止切会话时卡片被隐藏）
+						if (item.callId) {
+							const panels = ctx && typeof ctx.get === "function" ? ctx.get("userQuestionPanels") : null;
+							if (panels && typeof panels.reveal === "function") {
+								try { panels.reveal(item.sessionId, item.callId); } catch { /* 卡片已显示或已结束 */ }
+							}
+						}
+					} catch {
+						/* 会话切换异常时窗口已尽力唤回 */
 					}
-				} catch {
-					/* 会话切换异常时窗口已尽力唤回 */
+					// 多个会话同时待确认时，点击按顺序轮换到下一个；全部看过再从头循环
+					const view = getAttentionView();
+					const list = view.visibleItems;
+					const index = list.findIndex((entry) => entry.key === item.key);
+					if (list.length > 1) attentionCursor = ((index >= 0 ? index : view.currentIndex) + 1) % list.length;
+					else attentionCursor = 0;
+					emitAttention();
 				}
-				// 多个会话同时待确认时，点击按顺序轮换到下一个；全部看过再从头循环
-				const view = getAttentionView();
-				const list = view.visibleItems;
-				const index = list.findIndex((entry) => entry.key === item.key);
-				if (list.length > 1) attentionCursor = ((index >= 0 ? index : view.currentIndex) + 1) % list.length;
-				else attentionCursor = 0;
-				emitAttention();
 				// 注意：这里不把条目标记成 dismissed。只要待确认项还在（还没回答/处理），
 				// 气泡就必须继续留着，这样从别的会话回来时还能看到提醒。
 			}
@@ -458,6 +478,8 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 .konfee-set-card{border:1px solid rgba(127,127,127,.2);border-radius:14px;padding:6px 16px;margin:0 0 14px;background:rgba(127,127,127,.035)}
 .konfee-set-row{display:flex;align-items:flex-start;flex-wrap:wrap;gap:12px;padding:9px 0;border-top:1px solid rgba(127,127,127,.12)}
 .konfee-set-row:first-child{border-top:0}
+.konfee-set-switches{display:flex;flex-wrap:wrap;align-items:center;gap:14px;flex:1 1 auto;min-width:0}
+.konfee-set-switch{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:24px;color:inherit;cursor:pointer}
 .konfee-set-name{flex:1;min-width:0}
 .konfee-set-name b{display:block;font-size:13px;font-weight:600}
 .konfee-set-label{flex:0 0 88px;font-size:13px;font-weight:600;white-space:nowrap;line-height:26px}
@@ -965,6 +987,20 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 			function FeeWidget() {
 				const config = useConfig();
 				const attention = useApprovalAttention();
+				useEffect(() => {
+					attentionEnabled = config.attentionEnabled !== false;
+					attentionToastEnabled = config.attentionToast !== false;
+					attentionJumpEnabled = config.attentionJump !== false;
+					if (!attentionEnabled) {
+						attentionTestItem = null;
+						window.clearTimeout(attentionTestTimer);
+						if (attentionFlashActive) {
+							postAttention("stop");
+							attentionFlashActive = false;
+						}
+					}
+					emitAttention();
+				}, [config.attentionEnabled, config.attentionToast, config.attentionJump]);
 				const balance = useBalance(config);
 				const { turn, today } = useTurnCost(config);
 				const packs = usePacks(SKIN_PACK_ENABLED);
@@ -1632,6 +1668,35 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 								onClick: () => previewBubble(),
 							}, "预览气泡"),
 							h("span", { className: "konfee-set-note" }, (BUBBLE_STYLES.find((style) => style.id === (config.bubbleStyle || "cassette")) || BUBBLE_STYLES[0]).note),
+						),
+						h("div", { className: "konfee-set-row" },
+							h("b", { className: "konfee-set-label" }, "提醒"),
+							h("div", { className: "konfee-set-switches" },
+								h("label", { className: "konfee-set-switch" },
+									h("span", null, "待确认提醒"),
+									h(FeeSwitch, {
+										checked: config.attentionEnabled !== false,
+										label: "待确认提醒",
+										onChange: () => updateConfig({ attentionEnabled: config.attentionEnabled === false }),
+									}),
+								),
+								h("label", { className: "konfee-set-switch" },
+									h("span", null, "系统通知"),
+									h(FeeSwitch, {
+										checked: config.attentionToast !== false,
+										label: "系统通知",
+										onChange: () => updateConfig({ attentionToast: config.attentionToast === false }),
+									}),
+								),
+								h("label", { className: "konfee-set-switch" },
+									h("span", null, "点击自动跳转"),
+									h(FeeSwitch, {
+										checked: config.attentionJump !== false,
+										label: "点击自动跳转",
+										onChange: () => updateConfig({ attentionJump: config.attentionJump === false }),
+									}),
+								),
+							),
 						),
 						h("div", { className: "konfee-set-row" },
 							h("b", { className: "konfee-set-label" }, "配置"),

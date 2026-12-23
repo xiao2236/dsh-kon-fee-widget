@@ -33,11 +33,12 @@
 - 回滚：恢复备份并重新 install。
 - 2026-12-23 14:48：本机已执行切换：profile 依赖为 `link:D:/DSH-KON/05_当前项目副本/dsh-kon-fee-widget`，`node_modules/dsh-kon-fee-widget` 为 Junction；14:48:56 启动自检 `0.35.0 ok:true`；备份在 `.kon-fee-link-backup-2026-12-23T06-48-45-261Z`。市场条目仍待更新为固定 Release 版本。
 
-### Phase 4 · 提醒 2.0（待执行）
-- DSH 藏托盘场景补系统 Toast/通知。
-- 提醒总开关、免打扰、提醒类型（审批/提问/计划待审）。
-- 点击行为可配置：自动跳转 vs 只唤回窗口不切会话。
-- 多任务 hover/详情提示。
+### Phase 4 · 提醒 2.0（进行中，第一批已完成）
+- ✅ DSH 藏托盘场景补系统 Toast/通知：新增 `/attention {action:"toast"}`，Windows NotifyIcon 系统通知，实机验证 `notified:true`。
+- ✅ 提醒总开关 `attentionEnabled`、系统通知开关 `attentionToast`、点击行为 `attentionJump`（自动跳转 / 只唤回窗口不切会话）；设置页「提醒」行三个开关；配置文档已同步。
+- ⏳ 免打扰时间段、按提醒类型细分开关（待后续）。
+- ✅ 点击行为可配置：自动跳转 vs 只唤回窗口不切会话（`attentionJump`）。
+- ⏳ 多任务 hover/详情提示（待后续）。
 
 ### Phase 5 · 设置与数据（后续）
 - 设置页常用项控件化、即时校验、保存反馈。
@@ -51,4 +52,4 @@
 
 ## 2. 进度记录
 
-- 2026-12-23：Phase 1 完成；Phase 2 完成；Phase 3 等待用户退出 DSH 后执行；Phase 4-6 待排期。
+- 2026-12-23：Phase 1 完成；Phase 2 完成；Phase 3 本机 link 切换完成，市场条目 PR #25782 待合并；Phase 4 第一批完成（Toast + 提醒设置）；Phase 5-6 待排期。v0.35.0 已发布；v0.36.0 开发中（未 tag）。

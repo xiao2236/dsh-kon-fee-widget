@@ -94,7 +94,15 @@
   // 有配音文件时是否播放；语音文件放到插件目录 assets/voices/ 下（mp3/ogg/wav/m4a）。
   "voice": true,
   // 兜底台词：eggLines 里找不到时从这里随机挑。留空数组 = 用内置的十句。
-  "easterEggLines": []
+  "easterEggLines": [],
+
+  // ── 审批 / 确认提醒 ────────────────────────────────────────
+  // 待确认提醒总开关（小人头顶气泡 + 任务栏闪烁 + 系统通知）
+  "attentionEnabled": true,
+  // 不在 DSH 窗口时是否发送 Windows 系统通知（DSH 藏托盘时也能收到）
+  "attentionToast": true,
+  // 点击确认气泡是否自动跳到待确认会话；false = 只唤回窗口不切会话
+  "attentionJump": true
 }
 ```
 
@@ -122,6 +130,9 @@
 | `lang` | string | `"zh"` | `zh` / `ja` | 彩蛋台词语言 |
 | `voice` | boolean | `true` | — | 有配音文件时是否播放 |
 | `easterEggLines` | array | `[]` | — | 兜底台词池（字符串或 `{zh,ja,voice}`），留空用内置十句 |
+| `attentionEnabled` | boolean | `true` | — | 待确认提醒总开关（气泡 / 任务栏闪烁 / 系统通知） |
+| `attentionToast` | boolean | `true` | — | 不在 DSH 窗口时是否发送 Windows 系统通知（藏托盘时也能收到） |
+| `attentionJump` | boolean | `true` | — | 点击确认气泡是否自动跳到待确认会话；`false` 只唤回窗口不切会话 |
 
 ### 3.1 characters
 

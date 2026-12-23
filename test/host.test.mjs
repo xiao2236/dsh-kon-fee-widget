@@ -625,6 +625,9 @@ test("/attention：白名单动作校验、次数钳制与 dry-run 隔离", asyn
 		assert.equal(focus.json.action, "focus");
 		const stop = await callPost(ctx.handler, "/dsh-kon-fee-widget/attention", { action: "stop" });
 		assert.equal(stop.json.action, "stop");
+		const toast = await callPost(ctx.handler, "/dsh-kon-fee-widget/attention", { action: "toast" });
+		assert.equal(toast.json.ok, true);
+		assert.equal(toast.json.action, "toast");
 
 		// 非白名单动作一律 400，不执行任何动作
 		for (const bad of [{ action: "shell" }, { action: "" }, {}, [1], { action: 123 }, { action: "flash", count: "abc" }]) {
