@@ -24,13 +24,14 @@
 - `.github/workflows/ci.yml`：push main / PR 跑 build-client、check、单测。
 - `.github/workflows/release.yml` 已在 v0.34.5 建立。
 
-### Phase 3 · 分发/安装链路（待执行，需要完全退出 DSH）
+### Phase 3 · 分发/安装链路（本机已完成，市场条目待更新）
 - 备份 profile 的 `package.json`、`pnpm-lock.yaml`。
 - 已准备切换脚本：`scripts/switch-profile-link.mjs`（或双击 `scripts/switch-profile-link.cmd`）；会检测 DSH 是否运行、备份 profile、改依赖为 `link:`、跑 pnpm install、校验 junction/版本/verify-install，失败自动回滚。已在临时 profile 完整跑通（Junction 指向仓库），真实 profile 待 DSH 完全退出后执行。
 - 本机 profile 依赖改为 `link:D:/DSH-KON/05_当前项目副本/dsh-kon-fee-widget`，退出 DSH 后 `pnpm install`，验证是链接。
 - 市场条目/安装地址改为固定版本（GitHub Release asset 或 npm），不再用 `main.tar.gz`。
 - 干净 profile 验收：安装 → 再装其他插件 → 卸载/重装 → `/health` 版本与素材正常。
 - 回滚：恢复备份并重新 install。
+- 2026-12-23 14:48：本机已执行切换：profile 依赖为 `link:D:/DSH-KON/05_当前项目副本/dsh-kon-fee-widget`，`node_modules/dsh-kon-fee-widget` 为 Junction；14:48:56 启动自检 `0.35.0 ok:true`；备份在 `.kon-fee-link-backup-2026-12-23T06-48-45-261Z`。市场条目仍待更新为固定 Release 版本。
 
 ### Phase 4 · 提醒 2.0（待执行）
 - DSH 藏托盘场景补系统 Toast/通知。
