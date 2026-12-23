@@ -599,3 +599,66 @@ test("每轮消耗：2027 节假日按谷价结算、节后工作日按高峰价
 		await rm(dir, { recursive: true, force: true });
 	}
 });
+
+test("/attention：白名单动作校验、次数钳制与 dry-run 隔离", async () => {
+	const { mkdtemp, rm } = await import("node:fs/promises");
+	const dir = await mkdtemp(join(tmpdir(), "kon-fee-attention-"));
+	const previousConfig = process.env.KON_FEE_CONFIG;
+	const previousDry = process.env.KON_FEE_ATTENTION_DRY;
+	process.env.KON_FEE_CONFIG = join(dir, "kon-fee-widget.json");
+	process.env.KON_FEE_ATTENTION_DRY = "1";
+	try {
+		const ctx = makeCtx({});
+		const flash = await callPost(ctx.handler, "/dsh-kon-fee-widget/attention", { action: "flash", count: 8 });
+		assert.equal(flash.status, 200);
+		assert.deepEqual(flash.json, { ok: true, dry: true, action: "flash", count: 8 });
+
+		const defCount = await callPost(ctx.handler, "/dsh-kon-fee-widget/attention", { action: "flash" });
+		assert.equal(defCount.json.count, 6, "不传 count 默认闪 6 次");
+		const clampHigh = await callPost(ctx.handler, "/dsh-kon-fee-widget/attention", { action: "flash", count: 999 });
+		assert.equal(clampHigh.json.count, 30, "count 上限 30");
+		const clampLow = await callPost(ctx.handler, "/dsh-kon-fee-widget/attention", { action: "flash", count: 0 });
+		assert.equal(clampLow.json.count, 1, "count 下限 1");
+
+		const focus = await callPost(ctx.handler, "/dsh-kon-fee-widget/attention", { action: "focus" });
+		assert.equal(focus.json.ok, true);
+		assert.equal(focus.json.action, "focus");
+		const stop = await callPost(ctx.handler, "/dsh-kon-fee-widget/attention", { action: "stop" });
+		assert.equal(stop.json.action, "stop");
+
+		// 非白名单动作一律 400，不执行任何动作
+		for (const bad of [{ action: "shell" }, { action: "" }, {}, [1], { action: 123 }, { action: "flash", count: "abc" }]) {
+			const badRes = await callPost(ctx.handler, "/dsh-kon-fee-widget/attention", bad);
+			assert.equal(badRes.status, 400, `非法参数 ${JSON.stringify(bad)} 应返回 400`);
+			assert.equal(badRes.json.ok, false);
+		}
+
+		// GET / 其他方法返回 405，不会进入读取 body 分支
+		let getStatus = 0;
+		await ctx.handler({ method: "GET", url: "/dsh-kon-fee-widget/attention" }, {
+			writeHead(status) { getStatus = status; },
+			end() {},
+		});
+		assert.equal(getStatus, 405);
+
+		// 超大 body：读完流不挂起、返回 400 body-too-large
+		const huge = Buffer.alloc(20000, "a");
+		const bigCap = { status: 0, body: "" };
+		await ctx.handler({
+			method: "POST",
+			url: "/dsh-kon-fee-widget/attention",
+			async *[Symbol.asyncIterator]() { yield huge.subarray(0, 10000); yield huge.subarray(10000); },
+		}, {
+			writeHead(status) { bigCap.status = status; },
+			end(data) { bigCap.body = data ? data.toString("utf8") : ""; },
+		});
+		assert.equal(bigCap.status, 400);
+		assert.equal(JSON.parse(bigCap.body).error, "body-too-large");
+	} finally {
+		if (previousConfig === undefined) delete process.env.KON_FEE_CONFIG;
+		else process.env.KON_FEE_CONFIG = previousConfig;
+		if (previousDry === undefined) delete process.env.KON_FEE_ATTENTION_DRY;
+		else process.env.KON_FEE_ATTENTION_DRY = previousDry;
+		await rm(dir, { recursive: true, force: true });
+	}
+});

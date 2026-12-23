@@ -27,6 +27,7 @@ DSH 上的《轻音少女》部费挂件：**原版大茶桌**当底座，五人
 | 齿轮菜单 | 右上角齿轮：大小滑杆 + 声音开关 + 回到右下角 | [截图](docs/screenshots/07-gear-menu.png) |
 | 气泡可切换 | 设置页「气泡」下拉选四种卡面，旁边按钮可**当场预览**（会真的弹一次账本） | 见截图 |
 | 气泡比例 | 气泡面积 =（桌子+人物面积）× `bubbleAreaRatio`（默认 1.3），人少时自动变小 | [0.7× 示例](docs/screenshots/09-scale-07.png) |
+| 审批 / 确认提醒 | 当 DSH 有权限审批、提问或计划待审时，如果你不在 DSH 窗口：闪 Windows 任务栏图标，并在小人头顶弹出确认气泡；点气泡唤回窗口并直达对应会话 | — |
 | 配置 | `~/.dsh/kon-fee-widget.json`（带注释 JSON）或设置页「编辑配置」弹窗 | — |
 
 ### 两种气泡背景
@@ -132,6 +133,19 @@ dsh plugin --profile web add github:xiao2236/dsh-kon-fee-widget
 每轮消耗：宿主订阅 `session/event`，`assistant/message` 带真实 `usage`，按 `(session, turn)` 聚合，
 `turn/end` 时用官方价目表（Flash / Pro，谷价/高峰两档）算钱，写进当天累计与 `last-turn`。
 API key 不会下发到前端。
+
+### 审批 / 确认提醒怎么工作（v0.34.0）
+
+- **提醒来源**：客户端只读订阅 DSH 官方的 `uiSession.pendingInteractions`（待处理交互快照），覆盖 `approval`（权限确认）、`question`（提问）、`plan-review`（计划待审）。
+  只包含真正弹给当前客户端看的卡片——审批策略为 `never`（自动拒绝）时不会触发提醒；插件绝不代替用户作答。
+- **触发条件**：有新的待确认项且当前窗口不在前台（`blur` / 页面隐藏）→ 请求宿主闪 Windows 任务栏按钮（默认 6 次，4 秒冷却防连发），同时小人头顶弹出确认气泡。若你本来就在 DSH 窗口里看着，不会多弹气泡（审批卡本身就在屏幕上）。
+- **切回 DSH**：自动停止任务栏闪烁；小人头顶气泡保留，显示类型、工具/问题摘要与数量、会话标题，方便点它直达对应会话。
+- **点气泡**：调宿主 `/attention { action: "focus" }` 恢复窗口（含最小化/藏托盘恢复，停闪并尝试置前），再调官方 `ctx.uiWorkspace.openSession(sessionId)` 跳到对应会话，随后收起该条气泡（其它待确认项会继续显示）。右上角 `×` 只关闭当前气泡，不处理审批。
+- **接口**：`POST /dsh-kon-fee-widget/attention`，body `{ "action": "flash" | "stop" | "focus", "count"?: 1~30 }`，沿用前缀默认的登录认证（`auth: required`），只接受白名单动作；仅 Windows 执行 Win32 调用（通过固定 PowerShell 脚本 `FlashWindowEx` / `ShowWindow`），非 Windows 返回 `skipped`。
+- **已知边界**：
+  - 窗口**最小化**时任务栏图标仍在，闪烁正常；若点右上角 X **藏进系统托盘**（窗口被 `hide()`，任务栏无按钮），Windows 无法闪一个不存在的任务栏按钮，需切回/点开 DSH 或依赖系统通知才能发现。
+  - Windows 有前台焦点保护：极少数情况下系统会拦截后台进程强抢焦点，此时窗口已恢复可见、任务栏会继续闪提示你点击。
+  - `pendingInteractions` 每个会话只暴露优先级最高的一个待处理交互；若同一会话同时存在提问卡与审批卡，先显示排在前面的那张。
 
 ---
 
