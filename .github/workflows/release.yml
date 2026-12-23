@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Build and test
+        run: |
+          node scripts/build-client.mjs
+          node scripts/check.mjs
+          node --test test/core.test.mjs test/host.test.mjs
+
+      - name: Pack release tarball
+        run: node scripts/pack-dist.mjs
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          NOTES="docs/release-notes/${TAG}.md"
+          if [ -f "$NOTES" ]; then
+            gh release create "$TAG" dist/dsh-kon-fee-widget-*.tgz \
+              --title "$TAG" --notes-file "$NOTES"
+          else
+            gh release create "$TAG" dist/dsh-kon-fee-widget-*.tgz \
+              --title "$TAG" --generate-notes
+          fi
