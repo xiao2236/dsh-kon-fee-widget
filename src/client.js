@@ -135,6 +135,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 			let lastAttentionFlashAt = 0;
 			let attentionTestItem = null;
 			let attentionTestTimer = 0;
+			let attentionCursor = 0;
 			const attentionListeners = new Set();
 
 			function clipAttentionText(value, max = 20) {
@@ -193,10 +194,15 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 					.map((item) => ({ ...item, sessionTitle: lookupAttentionSessionTitle(item.sessionId) }));
 				// 设置页「测试提醒」按钮的假数据：只有真的没有待确认项时才展示
 				const visibleItems = realItems.length ? realItems : (attentionTestItem ? [attentionTestItem] : []);
+				const count = visibleItems.length;
+				const currentIndex = count ? attentionCursor % count : 0;
 				return {
 					items: attentionItems,
 					visibleItems,
-					show: visibleItems.length > 0,
+					count,
+					currentIndex,
+					current: visibleItems[currentIndex] || null,
+					show: count > 0,
 				};
 			}
 
@@ -258,6 +264,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 				const hasNew = next.some((item) => !prevKeys.has(item.key));
 				if (!next.length) {
 					attentionAlerted = false;
+					attentionCursor = 0;
 					if (attentionFlashActive) {
 						postAttention("stop");
 						attentionFlashActive = false;
@@ -268,6 +275,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 						triggerAttentionFlash();
 					}
 				}
+				if (next.length && attentionCursor >= next.length) attentionCursor = 0;
 				attentionItems = next;
 				emitAttention();
 			}
@@ -275,6 +283,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 			function dismissAttentionBatch() {
 				for (const item of attentionItems) attentionDismissed.add(item.key);
 				attentionTestItem = null;
+				attentionCursor = 0;
 				window.clearTimeout(attentionTestTimer);
 				emitAttention();
 			}
@@ -317,6 +326,13 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 				} catch {
 					/* 会话切换异常时窗口已尽力唤回 */
 				}
+				// 多个会话同时待确认时，点击按顺序轮换到下一个；全部看过再从头循环
+				const view = getAttentionView();
+				const list = view.visibleItems;
+				const index = list.findIndex((entry) => entry.key === item.key);
+				if (list.length > 1) attentionCursor = ((index >= 0 ? index : view.currentIndex) + 1) % list.length;
+				else attentionCursor = 0;
+				emitAttention();
 				// 注意：这里不把条目标记成 dismissed。只要待确认项还在（还没回答/处理），
 				// 气泡就必须继续留着，这样从别的会话回来时还能看到提醒。
 			}
@@ -476,9 +492,9 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 .konfee-confirm-panel{pointer-events:auto;cursor:pointer;z-index:2147481916}
 .konfee-confirm-body{justify-content:center;gap:2px}
 .konfee-confirm-head{display:flex;align-items:center;gap:6px;padding-right:18px}
-.konfee-confirm-count{font-size:10px;color:#8a6a4a;font-weight:600}
-.konfee-confirm-title{font-size:13px;font-weight:700;line-height:1.3;color:#4a3d33;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.konfee-confirm-sub{font-size:10px;line-height:1.3;color:#8a6a4a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.konfee-confirm-count{font-size:11px;color:#8a6a4a;font-weight:600}
+.konfee-confirm-title{font-size:15px;font-weight:700;line-height:1.3;color:#4a3d33;white-space:normal;word-break:break-word}
+.konfee-confirm-sub{font-size:11.5px;line-height:1.35;color:#8a6a4a;white-space:normal}
 .konfee-confirm-close{position:absolute;right:0;top:0;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:#a58368;font-size:14px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .konfee-confirm-close:hover{background:rgba(180,120,70,.14);color:#6b4b2e}
 `;
@@ -1298,7 +1314,7 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 				const menuBelow = pos.y < 200;
 
 				// 小人头顶确认气泡：默认紧贴茶桌上方；账本/彩蛋已打开时往上叠，贴屏幕上沿时改为往下显示
-				const attentionTarget = attention.visibleItems[0] || null;
+				const attentionTarget = attention.current || null;
 				const attentionBelow = pos.y < 210;
 				const openH = open ? Math.round(panelSize.height * bubbleScale * scaleDraft) : 0;
 				const stackAbove = panelBelow ? 0 : (open ? openH + 22 : 0) + (egg ? 48 : 0);
@@ -1452,11 +1468,11 @@ const ATTENTION_KIND_LABELS = { approval: "权限确认", question: "待回答�
 						panelStyle === "cassette" ? h("img", { className: "konfee-logo", src: "/dsh-kon-fee-widget/ui/logo.png", alt: "" }) : null,
 						h("div", { className: "konfee-body konfee-confirm-body" },
 							h("div", { className: "konfee-confirm-head" },
-								h("span", { className: "konfee-tag is-cost" }, attentionTarget.kindLabel),
-								attention.visibleItems.length > 1 ? h("span", { className: "konfee-confirm-count" }, `共 ${attention.visibleItems.length} 项`) : null,
+								h("span", { className: "konfee-tag is-cost" }, "待确认"),
+								attention.count > 1 ? h("span", { className: "konfee-confirm-count" }, `${attention.currentIndex + 1} / ${attention.count}`) : null,
 							),
-							h("div", { className: "konfee-confirm-title" }, attentionTarget.detail),
-							h("div", { className: "konfee-confirm-sub" }, attentionTarget.sessionTitle ? `${attentionTarget.sessionTitle} · 点击跳转` : "点击跳到审核会话"),
+							h("div", { className: "konfee-confirm-title" }, attention.count > 1 ? `有 ${attention.count} 个任务待确认` : "有任务需要你确认"),
+							h("div", { className: "konfee-confirm-sub" }, attention.count > 1 ? `点击前往第 ${attention.currentIndex + 1} 个` : "点击前往处理"),
 							h("button", {
 								type: "button",
 								className: "konfee-confirm-close",
