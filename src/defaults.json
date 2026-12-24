@@ -5,6 +5,7 @@
 	"snap": true,
 	"refreshSeconds": 60,
 	"warnBelow": 5,
+	"monthlyBudget": 0,
 	"turnBubble": true,
 	"panelDurationMs": 8000,
 	"bubbleStyle": "cassette",

@@ -721,3 +721,68 @@ test("每轮消耗：按模型白名单计价，非 DeepSeek/未知模型标未�
 		await rm(dir, { recursive: true, force: true });
 	}
 });
+
+test("历史花费：按天累计、跨天归档、/history 7/30 天与月度预算", async () => {
+	const { mkdtemp, rm } = await import("node:fs/promises");
+	const dir = await mkdtemp(join(tmpdir(), "kon-fee-history-"));
+	const previous = process.env.KON_FEE_CONFIG;
+	const originalNow = Date.now;
+	process.env.KON_FEE_CONFIG = join(dir, "kon-fee-widget.json");
+	const day1 = Date.UTC(2028, 0, 1, 2, 0); // 2028-01-01 周六 10:00 北京 → 谷价
+	const day2 = Date.UTC(2028, 0, 2, 2, 0); // 2028-01-02 周日 10:00 北京 → 谷价
+	Date.now = () => day1;
+	try {
+		const ctx = makeCtx({});
+		const emit = (session, event) => ctx.handlers["session/event"](session, event);
+		const turn = (id) => {
+			emit({ id }, {
+				type: "assistant/message",
+				data: {
+					turn: 1,
+					usage: { inputTokens: 1_000_000, cacheReadTokens: 0, outputTokens: 0 },
+					message: { source: { provider: "test", model: "deepseek-v4-flash" } },
+				},
+			});
+			emit({ id }, { type: "turn/end" });
+		};
+		turn("hist-1");
+		await new Promise((done) => setTimeout(done, 20));
+		const h1 = (await callRoute(ctx.handler, "/dsh-kon-fee-widget/history?days=7")).json;
+		assert.equal(h1.ok, true);
+		assert.equal(h1.entries.length, 7);
+		assert.equal(h1.entries[6].date, "2028-01-01");
+		assert.equal(h1.entries[6].amount, 1);
+		assert.equal(h1.totalAmount, 1);
+
+		// 跨天：前一天的累计应归档到历史，再累计新一天
+		Date.now = () => day2;
+		turn("hist-2");
+		await new Promise((done) => setTimeout(done, 20));
+		const h2 = (await callRoute(ctx.handler, "/dsh-kon-fee-widget/history?days=7")).json;
+		assert.equal(h2.entries[5].date, "2028-01-01");
+		assert.equal(h2.entries[5].amount, 1, "跨天后前一天金额保留在历史");
+		assert.equal(h2.entries[6].date, "2028-01-02");
+		assert.equal(h2.entries[6].amount, 1);
+		assert.equal(h2.totalAmount, 2);
+
+		const h30 = (await callRoute(ctx.handler, "/dsh-kon-fee-widget/history?days=30")).json;
+		assert.equal(h30.entries.length, 30);
+		assert.equal(h30.totalTurns, 2);
+
+		// 月度预算
+		await callPost(ctx.handler, "/dsh-kon-fee-widget/config", { monthlyBudget: 10 });
+		const h3 = (await callRoute(ctx.handler, "/dsh-kon-fee-widget/history?days=7")).json;
+		assert.equal(h3.month, "2028-01");
+		assert.equal(h3.monthAmount, 2);
+		assert.equal(h3.monthlyBudget, 10);
+
+		// 非法 days 回退到 7 天
+		const hbad = (await callRoute(ctx.handler, "/dsh-kon-fee-widget/history?days=99")).json;
+		assert.equal(hbad.days, 7);
+	} finally {
+		Date.now = originalNow;
+		if (previous === undefined) delete process.env.KON_FEE_CONFIG;
+		else process.env.KON_FEE_CONFIG = previous;
+		await rm(dir, { recursive: true, force: true });
+	}
+});
