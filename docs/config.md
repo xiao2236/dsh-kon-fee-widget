@@ -50,6 +50,8 @@
   "warnBelow": 5,
   // 月度预算（元）；0 = 不设置。设置后在「花费历史」里显示本月用量/预算。
   "monthlyBudget": 0,
+  // 是否在进入/离开高峰时段时弹出小提示（峰谷切换提醒）
+  "priceReminder": true,
 
   // ── 每轮消耗 ──────────────────────────────────────────────
   // 每轮对话结束后是否弹「本轮 ¥x.xxx」小气泡（宿主按 DSH 会话事件结算）。
@@ -125,6 +127,7 @@
 | `refreshSeconds` | number | `60` | 15 ~ 600 | 余额自动刷新间隔（点茶桌也会刷新） |
 | `warnBelow` | number | `5` | 0 ~ 10000 | 余额低于这个金额时，数字变红 |
 | `monthlyBudget` | number | `0` | 0 ~ 100000 | 月度预算（元）；0 = 不设。在设置页「花费历史」里显示本月用量/预算 |
+| `priceReminder` | boolean | `true` | — | 进入/离开高峰时段时在茶桌上方弹出小提示（峰谷切换提醒） |
 | `turnBubble` | boolean | `true` | — | 每轮对话结束是否弹「本轮消耗」小气泡 |
 | `panelDurationMs` | number | `8000` | 2000 ~ 60000 | 账本气泡停留时长（毫秒） |
 | `bubbleStyle` | string | `"cassette"` | `cassette` / `cassette-full` / `mascot` / `plain` | 气泡背景；设置页可切换并预览，见 [3.2](#32-bubblestyle) |

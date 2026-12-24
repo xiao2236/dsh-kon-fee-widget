@@ -6,6 +6,7 @@
 	"refreshSeconds": 60,
 	"warnBelow": 5,
 	"monthlyBudget": 0,
+	"priceReminder": true,
 	"turnBubble": true,
 	"panelDurationMs": 8000,
 	"bubbleStyle": "cassette",

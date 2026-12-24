@@ -115,8 +115,10 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 					});
 					const body = response.ok ? await response.json() : null;
 					if (body && body.config) setConfig(body.config, body.path);
+					return response.ok;
 				} catch {
 					/* 写失败时页面上已经生效，下次刷新回退 */
+					return false;
 				}
 			}
 
@@ -527,6 +529,10 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 .konfee-switch:disabled{opacity:.45;cursor:default}
 .konfee-chars{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;min-width:0}
 .konfee-select{flex:0 0 auto;width:180px;min-width:0;font:inherit;font-size:12px;color:inherit;background:rgba(127,127,127,.06);border:1px solid rgba(127,127,127,.28);border-radius:8px;padding:5px 8px;cursor:pointer}
+.konfee-select.is-compact{width:118px}
+.konfee-num{width:96px;font:inherit;font-size:12px;color:inherit;background:rgba(127,127,127,.06);border:1px solid rgba(127,127,127,.28);border-radius:8px;padding:4px 7px}
+.konfee-num:focus{outline:none;border-color:rgba(163,131,94,.7);box-shadow:0 0 0 3px rgba(163,131,94,.15)}
+.konfee-save-hint{display:inline-block;margin-left:8px;font-size:11px;color:#8a6a4a;opacity:.85}
 .konfee-select:disabled{opacity:.5;cursor:default}
 .konfee-set-note{flex:1 1 100%;min-width:0;font-size:11px;line-height:1.6;opacity:.55;margin:4px 0 0 0;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .konfee-path{font-size:10.5px;color:#8a7a6a;background:rgba(127,127,127,.08);padding:3px 7px;border-radius:6px;word-break:break-all;max-width:48%;text-align:right}
@@ -560,6 +566,23 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 .konfee-confirm-sub{font-size:11.5px;line-height:1.35;color:#8a6a4a;white-space:normal}
 .konfee-confirm-close{position:absolute;right:0;top:0;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:#a58368;font-size:14px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .konfee-confirm-close:hover{background:rgba(180,120,70,.14);color:#6b4b2e}
+@media (prefers-color-scheme: dark){
+ .konfee-panel.is-plain{background:linear-gradient(180deg,#2c2520 0%,#241f1b 100%);border-color:rgba(220,190,150,.28);color:#f0e2ce}
+ .konfee-panel.is-plain .konfee-title,.konfee-panel.is-plain .konfee-currency,.konfee-panel.is-plain .konfee-today,.konfee-panel.is-plain .konfee-line,.konfee-panel.is-plain .konfee-schedule,.konfee-panel.is-plain .konfee-meter-text,.konfee-panel.is-plain .konfee-foot,.konfee-panel.is-plain .konfee-status,.konfee-panel.is-plain .konfee-confirm-title,.konfee-panel.is-plain .konfee-confirm-sub,.konfee-panel.is-plain .konfee-confirm-count{color:#d9c5ab}
+ .konfee-panel.is-plain .konfee-amount.tone-unpriced,.konfee-panel.is-plain .konfee-amount.tone-error{color:#d9c5ab}
+ .konfee-panel.is-plain .konfee-tag.is-peak{color:#ffb4a2;background:rgba(214,88,88,.22);border-color:rgba(214,88,88,.45)}
+ .konfee-panel.is-plain .konfee-tag.is-valley{color:#a7d8b3;background:rgba(95,138,106,.25);border-color:rgba(95,138,106,.45)}
+ .konfee-egg{background:#2c2520;color:#f0e2ce;border-color:rgba(220,190,150,.28)}
+ .konfee-modal-card{background:#2c2520;border-color:rgba(220,190,150,.28);color:#f0e2ce}
+ .konfee-modal-title{color:#f0e2ce}
+ .konfee-json{background:#241f1b;color:#f0e2ce;border-color:rgba(220,190,150,.28)}
+ .konfee-history-summary,.konfee-history-row,.konfee-history-budget{color:#d9c5ab}
+ .konfee-history-date,.konfee-history-meta,.konfee-history-empty,.konfee-modal-sub{color:#b9a58d}
+ .konfee-save-hint{color:#d9c5ab}
+}
+@media (prefers-reduced-motion: reduce){
+ .konfee-root *,.konfee-set *{animation:none!important;transition:none!important}
+}
 `;
 
 			function styleElement() {
@@ -620,7 +643,10 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 					alive.current = true;
 					refresh();
 					const interval = Math.max(10, Number(config.refreshSeconds) || 60) * 1000;
-					const timer = window.setInterval(refresh, interval);
+					const timer = window.setInterval(() => {
+						if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+						refresh();
+					}, interval);
 					return () => {
 						alive.current = false;
 						window.clearInterval(timer);
@@ -641,6 +667,7 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 					let alive = true;
 					const poll = async () => {
 						try {
+							if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
 							const response = await fetch(`${ASSET_BASE}/last-turn?ts=${Date.now()}`, { cache: "no-store" });
 							const body = response.ok ? await response.json() : null;
 							if (!alive || !body) return;
@@ -1083,6 +1110,7 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 				const [onboardOpen, setOnboardOpen] = useState(() => {
 					try { return !localStorage.getItem(ONBOARDING_KEY); } catch { return false; }
 				});
+				const [priceTip, setPriceTip] = useState("");
 				const dragRef = useRef(null);
 				const panelTimer = useRef(0);
 				const scaleTimer = useRef(0);
@@ -1091,6 +1119,8 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 				const clickTimer = useRef(0);
 				const eggTimer = useRef(0);
 				const eggBeatTimer = useRef(0);
+				const priceTipTimer = useRef(0);
+				const lastPeakRef = useRef(null);
 				const seqCursor = useRef({});
 				const lastClick = useRef(0);
 				const audioRef = useRef(null);
@@ -1109,6 +1139,27 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 				useEffect(() => {
 					if (open && onboardOpen) dismissOnboarding();
 				}, [open, onboardOpen, dismissOnboarding]);
+				// 峰谷切换提醒：每 15 秒检查一次价格时段；窗口不可见时暂停
+				useEffect(() => {
+					const currentPeak = () => Core.priceWindow(Date.now()).peak;
+					lastPeakRef.current = currentPeak();
+					if (config.priceReminder === false) setPriceTip("");
+					const tick = () => {
+						if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+						const next = currentPeak();
+						if (lastPeakRef.current !== null && next !== lastPeakRef.current && config.priceReminder !== false) {
+							setPriceTip(next ? "现在进入高峰时段（价格更高）" : "现在进入谷价时段（价格更低）");
+							window.clearTimeout(priceTipTimer.current);
+							priceTipTimer.current = window.setTimeout(() => setPriceTip(""), 6000);
+						}
+						lastPeakRef.current = next;
+					};
+					const timer = window.setInterval(tick, 15000);
+					return () => {
+						window.clearInterval(timer);
+						window.clearTimeout(priceTipTimer.current);
+					};
+				}, [config.priceReminder]);
 
 				// 齿轮菜单开着时，点别处关掉
 				useEffect(() => {
@@ -1538,7 +1589,16 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 							transformOrigin: bubbleOrigin(panelBelow),
 						},
 					}, egg) : null,
-					onboardOpen && !open && !egg && !attention.show ? h("div", {
+					priceTip && !open && !attention.show ? h("div", {
+						className: `konfee-egg${onboardBelow ? " is-below" : ""}`,
+						"data-konfee": "price-tip",
+						style: {
+							left: `${Math.round(onboardLeft)}px`,
+							top: `${Math.round(onboardBelow ? pos.y + size.height + 10 : pos.y - 10)}px`,
+							transform: bubbleTransform(onboardBelow),
+							transformOrigin: bubbleOrigin(onboardBelow),
+						},
+					}, priceTip) : onboardOpen && !open && !egg && !attention.show ? h("div", {
 						className: `konfee-egg konfee-onboard${onboardBelow ? " is-below" : ""}`,
 						"data-konfee": "onboard",
 						role: "button",
@@ -1658,10 +1718,50 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 				}, h("i"));
 			}
 
+			function FeeNumber({ value, min, max, step = 1, label, onCommit }) {
+				const inputRef = useRef(null);
+				useEffect(() => {
+					if (inputRef.current && document.activeElement !== inputRef.current) inputRef.current.value = String(value);
+				}, [value]);
+				const commit = (event) => {
+					const raw = Number(event.target.value);
+					if (!Number.isFinite(raw)) {
+						event.target.value = String(value);
+						return;
+					}
+					const next = Math.max(min, Math.min(max, Math.round(raw / step) * step));
+					event.target.value = String(next);
+					if (next !== Number(value)) onCommit(next);
+				};
+				return h("input", {
+					ref: inputRef,
+					type: "number",
+					className: "konfee-num",
+					defaultValue: String(value),
+					min,
+					max,
+					step,
+					"aria-label": label,
+					onBlur: commit,
+					onKeyDown: (event) => { if (event.key === "Enter") event.currentTarget.blur(); },
+				});
+			}
+
 			function FeeSettings() {
 				const config = useConfig();
 				const packs = usePacks(SKIN_PACK_ENABLED);
-				const toggleCharacter = (id) => updateConfig({ characters: { ...config.characters, [id]: !config.characters[id] } });
+				const numericOptions = (current, list) => [...new Set([...list, Number(current)].filter(Number.isFinite))].sort((a, b) => a - b);
+				const [saveHint, setSaveHint] = useState("");
+				const saveHintTimer = useRef(0);
+				const saveSettings = async (patch) => {
+					setSaveHint("保存中…");
+					const ok = await updateConfig(patch);
+					setSaveHint(ok ? "已保存" : "保存失败，请重试");
+					window.clearTimeout(saveHintTimer.current);
+					saveHintTimer.current = window.setTimeout(() => setSaveHint(""), 2000);
+				};
+				useEffect(() => () => window.clearTimeout(saveHintTimer.current), []);
+				const toggleCharacter = (id) => saveSettings({ characters: { ...config.characters, [id]: !config.characters[id] } });
 				const [editing, setEditing] = useState(false);
 				const [draft, setDraft] = useState("");
 				const [error, setError] = useState("");
@@ -1700,7 +1800,7 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 						setError("最外层必须是 { } 包起来的对象");
 						return;
 					}
-					updateConfig(parsed);
+					saveSettings(parsed);
 					setEditing(false);
 				};
 				const historyEntries = historyData && Array.isArray(historyData.entries)
@@ -1709,6 +1809,7 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 				return h("div", { className: "konfee-set" },
 					styleElement(),
 					h("h2", null, "轻音部费罐"),
+					saveHint ? h("span", { className: "konfee-save-hint", "data-konfee": "save-hint" }, saveHint) : null,
 					h("section", { className: "konfee-set-card" },
 						h("div", { className: "konfee-set-row" },
 							h("b", { className: "konfee-set-label" }, "坐上桌的人"),
@@ -1723,6 +1824,114 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 								}, member.name)),
 							),
 						),
+						h("div", { className: "konfee-set-row" },
+							h("b", { className: "konfee-set-label" }, "显示与外观"),
+							h("div", { className: "konfee-set-switches" },
+								h("label", { className: "konfee-set-switch" },
+									h("span", null, "显示"),
+									h(FeeSwitch, {
+										checked: config.visible !== false,
+										label: "显示挂件",
+										onChange: () => saveSettings({ visible: config.visible === false }),
+									}),
+								),
+								h("label", { className: "konfee-set-switch" },
+									h("span", null, "大小"),
+									h("select", {
+										className: "konfee-select is-compact",
+										"aria-label": "茶桌大小",
+										value: String(config.scale),
+										onChange: (event) => saveSettings({ scale: Number(event.target.value) }),
+									}, ...numericOptions(config.scale, [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.4, 1.6]).map((value) => h("option", { key: value, value: String(value) }, `${value}×`))),
+								),
+								h("label", { className: "konfee-set-switch" },
+									h("span", null, "气泡比例"),
+									h("select", {
+										className: "konfee-select is-compact",
+										"aria-label": "气泡面积比例",
+										value: String(config.bubbleAreaRatio),
+										onChange: (event) => saveSettings({ bubbleAreaRatio: Number(event.target.value) }),
+									}, ...numericOptions(config.bubbleAreaRatio, [0.8, 1, 1.2, 1.3, 1.5, 1.8, 2, 2.5]).map((value) => h("option", { key: value, value: String(value) }, String(value)))),
+								),
+							),
+						),
+						h("div", { className: "konfee-set-row" },
+							h("b", { className: "konfee-set-label" }, "余额"),
+							h("div", { className: "konfee-set-switches" },
+								h("label", { className: "konfee-set-switch" },
+									h("span", null, "刷新"),
+									h("select", {
+										className: "konfee-select is-compact",
+										"aria-label": "余额刷新间隔",
+										value: String(config.refreshSeconds),
+										onChange: (event) => saveSettings({ refreshSeconds: Number(event.target.value) }),
+									}, ...numericOptions(config.refreshSeconds, [30, 60, 120, 300, 600]).map((value) => h("option", { key: value, value: String(value) }, `${value} 秒`))),
+								),
+								h("label", { className: "konfee-set-switch" },
+									h("span", null, "低余额提醒"),
+									h(FeeNumber, { value: Number(config.warnBelow) || 0, min: 0, max: 10000, label: "低余额提醒金额", onCommit: (value) => saveSettings({ warnBelow: value }) }),
+								),
+								h("label", { className: "konfee-set-switch" },
+									h("span", null, "月度预算"),
+									h(FeeNumber, { value: Number(config.monthlyBudget) || 0, min: 0, max: 100000, label: "月度预算金额", onCommit: (value) => saveSettings({ monthlyBudget: value }) }),
+								),
+								h("label", { className: "konfee-set-switch" },
+									h("span", null, "峰谷切换提醒"),
+									h(FeeSwitch, {
+										checked: config.priceReminder !== false,
+										label: "峰谷切换提醒",
+										onChange: () => saveSettings({ priceReminder: config.priceReminder === false }),
+									}),
+								),
+							),
+						),
+						h("div", { className: "konfee-set-row" },
+							h("b", { className: "konfee-set-label" }, "账本"),
+							h("div", { className: "konfee-set-switches" },
+								h("label", { className: "konfee-set-switch" },
+									h("span", null, "停留时长"),
+									h("select", {
+										className: "konfee-select is-compact",
+										"aria-label": "账本停留时长",
+										value: String(config.panelDurationMs),
+										onChange: (event) => saveSettings({ panelDurationMs: Number(event.target.value) }),
+									}, ...numericOptions(config.panelDurationMs, [3000, 5000, 8000, 12000, 30000, 60000]).map((value) => h("option", { key: value, value: String(value) }, `${Math.round(value / 1000)} 秒`))),
+								),
+							),
+						),
+						h("div", { className: "konfee-set-row" },
+							h("b", { className: "konfee-set-label" }, "彩蛋"),
+							h("div", { className: "konfee-set-switches" },
+								h("label", { className: "konfee-set-switch" },
+									h("span", null, "双击彩蛋"),
+									h(FeeSwitch, {
+										checked: config.easterEgg !== false,
+										label: "双击彩蛋",
+										onChange: () => saveSettings({ easterEgg: config.easterEgg === false }),
+									}),
+								),
+								h("label", { className: "konfee-set-switch" },
+									h("span", null, "语音"),
+									h(FeeSwitch, {
+										checked: config.voice !== false,
+										label: "语音",
+										onChange: () => saveSettings({ voice: config.voice === false }),
+									}),
+								),
+								h("label", { className: "konfee-set-switch" },
+									h("span", null, "台词语言"),
+									h("select", {
+										className: "konfee-select is-compact",
+										"aria-label": "台词语言",
+										value: config.lang === "ja" ? "ja" : "zh",
+										onChange: (event) => saveSettings({ lang: event.target.value }),
+									},
+										h("option", { value: "zh" }, "中文"),
+										h("option", { value: "ja" }, "日本語"),
+									),
+								),
+							),
+						),
 						SKIN_PACK_ENABLED && packs.length > 1 ? h("div", { className: "konfee-set-row konfee-set-row--pack" },
 							h("b", { className: "konfee-set-label" }, "图包"),
 							h("select", {
@@ -1730,7 +1939,7 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 								"data-konfee": "pack",
 								value: config.skinPack || "default",
 								"aria-label": "图包",
-								onChange: (event) => updateConfig({ skinPack: event.target.value }),
+								onChange: (event) => saveSettings({ skinPack: event.target.value }),
 							},
 								...packs.map((pack) => h("option", {
 									key: pack.id,
@@ -1752,7 +1961,7 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 								value: config.bubbleStyle || "cassette",
 								"aria-label": "气泡样式",
 								onChange: (event) => {
-									updateConfig({ bubbleStyle: event.target.value });
+									saveSettings({ bubbleStyle: event.target.value });
 									previewBubble();
 								},
 							},
@@ -1776,7 +1985,7 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 								h(FeeSwitch, {
 									checked: config.attentionEnabled !== false,
 									label: "提醒",
-									onChange: () => updateConfig({ attentionEnabled: config.attentionEnabled === false }),
+									onChange: () => saveSettings({ attentionEnabled: config.attentionEnabled === false }),
 								}),
 								config.attentionEnabled !== false ? h("button", {
 									type: "button",
@@ -1793,7 +2002,7 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 								h(FeeSwitch, {
 									checked: Boolean(config.attentionQuietHours),
 									label: "免打扰",
-									onChange: () => updateConfig({ attentionQuietHours: config.attentionQuietHours ? "" : DEFAULT_QUIET_HOURS }),
+									onChange: () => saveSettings({ attentionQuietHours: config.attentionQuietHours ? "" : DEFAULT_QUIET_HOURS }),
 								}),
 							),
 						),
