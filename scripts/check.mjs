@@ -77,8 +77,8 @@ for (const rel of [
 	"LICENSE",
 	"NOTICE",
 	"THIRD_PARTY_NOTICES.md",
-	"test/core.test.mjs",
-	"test/host.test.mjs",
+	// test/ 不进发布包；在仓库里（有 test 目录）才检查测试文件
+	...(existsSync(join(root, "test")) ? ["test/core.test.mjs", "test/host.test.mjs"] : []),
 ]) {
 	await mustExist(rel);
 }

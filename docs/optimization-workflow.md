@@ -29,7 +29,7 @@
 - 已准备切换脚本：`scripts/switch-profile-link.mjs`（或双击 `scripts/switch-profile-link.cmd`）；会检测 DSH 是否运行、备份 profile、改依赖为 `link:`、跑 pnpm install、校验 junction/版本/verify-install，失败自动回滚。已在临时 profile 完整跑通（Junction 指向仓库），真实 profile 待 DSH 完全退出后执行。
 - 本机 profile 依赖改为 `link:D:/DSH-KON/05_当前项目副本/dsh-kon-fee-widget`，退出 DSH 后 `pnpm install`，验证是链接。
 - 市场条目/安装地址改为固定版本（GitHub Release asset 或 npm），不再用 `main.tar.gz`。
-- 干净 profile 验收：安装 → 再装其他插件 → 卸载/重装 → `/health` 版本与素材正常。
+- ✅ 干净 profile 验收：`scripts/accept-clean-install.mjs` 在临时 profile 跑通 tgz 安装 → 再装 dummy 其他插件 → 卸载 → 重装 → 自检（版本 0.40.0）；真实 DSH 市场安装待新 PR 合并后复验。
 - 回滚：恢复备份并重新 install。
 - 2026-12-23 14:48：本机已执行切换：profile 依赖为 `link:D:/DSH-KON/05_当前项目副本/dsh-kon-fee-widget`，`node_modules/dsh-kon-fee-widget` 为 Junction；14:48:56 启动自检 `0.35.0 ok:true`；备份在 `.kon-fee-link-backup-2026-12-23T06-48-45-261Z`。市场条目仍待更新为固定 Release 版本。
 
@@ -47,7 +47,10 @@
 - ⏳ 设置页常用项控件化（已撤回，暂缓）：v0.40.0 曾加入控件，后按要求恢复原设置页（仅人物/气泡/提醒/免打扰/数据/配置，其他项改 JSON）；待确定哪些可编辑后再做。
 - ✅ 峰谷切换提醒：每 15 秒检查时段，进入高峰/谷价时茶桌上方提示 6 秒；可在 JSON 通过 `priceReminder` 关闭。
 - ✅ 暗色主题（纯色卡片 / 蛋提示 / 弹窗 / 历史 / 输入框）+ `prefers-reduced-motion` + 窗口不可见时暂停余额/轮询与峰谷检查。
-- ⏳ 字号放大 / 更完整的无障碍审计（剩余）。
+- ✅ 字号微调（账本/状态行）+ `:focus-visible` 焦点样式 + 弹窗 `role="dialog"` / `aria-modal` / `aria-label`。
+- ✅ 计费估算标识：非官方 provider（如 `dsh-opencode-go`）本轮窗显示「估算」徽标（tooltip 说明按官方价估算，以 provider 账单为准）。
+- ✅ 跨平台通知兜底：Windows 走宿主 Toast；macOS/Linux 用 Web Notification。
+- ⏳ 卡带/动物图包保留原图，不做反色（纯文字/弹窗/蛋提示已暗色适配）；完整无障碍审计与素材相关项后续。
 
 ### Phase 6 · 内容与发布（后续）
 - 第一季 ED 梓、律向日葵发带、舞台小剧场澪动画、高清重制其余角色与椅子适配。
@@ -58,3 +61,4 @@
 
 - 2026-12-23：Phase 1 完成；Phase 2 完成；Phase 3 本机 link 切换完成，市场条目 PR #25782 待合并；Phase 4 第一批完成（Toast + 提醒设置）；Phase 5-6 待排期。v0.35.0、v0.36.0 均已发布。
 - 2026-12-24：v0.38.0 发布；Phase 5 第一批（模型/token、首次引导）完成；历史花费/月度预算 v0.39.0 已提交；P1 大部分（峰谷提醒、暗色/减少动效、隐藏暂停轮询）v0.40.0 待验证；设置页常用项控件化/保存反馈已按要求撤回（暂缓，待确定可编辑范围）；市场 PR #25782 已合并到 v0.37.0。
+- 2026-12-24：P0 收尾——干净 profile 安装验收脚本通过（tgz→其他插件→卸载→重装→自检）；计费估算徽标；跨平台通知兜底；版权声明（NOTICE / THIRD_PARTY_NOTICES / README 素材与许可）已齐；v0.40.0 待发布。

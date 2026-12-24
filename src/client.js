@@ -262,6 +262,23 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 				if (isAttentionQuietNow()) return;
 				if (!force && attentionToastActive) return;
 				attentionToastActive = true;
+				const platform = (typeof navigator !== "undefined" && (navigator.platform || navigator.userAgent)) || "";
+				// Windows 走宿主 PowerShell 通知（藏托盘也能弹）；macOS/Linux 用 Web Notification 兜底
+				if (typeof Notification !== "undefined" && !/Win/i.test(platform)) {
+					const show = () => {
+						try {
+							const notice = new Notification("DeepSeek Harness", { body: "有任务需要你确认，点击小人提醒前往处理" });
+							notice.onclick = () => { try { window.focus(); } catch { /* 忽略 */ } };
+						} catch {
+							/* 通知被系统禁用时忽略 */
+						}
+					};
+					if (Notification.permission === "granted") show();
+					else if (Notification.permission !== "denied") {
+						try { Notification.requestPermission().then((result) => { if (result === "granted") show(); }).catch(() => {}); } catch { /* 忽略 */ }
+					}
+					return;
+				}
 				postAttention("toast");
 			}
 
@@ -465,7 +482,7 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 .konfee-panel.is-plain .konfee-body{position:static;padding:0;background:transparent;box-shadow:none}
 @keyframes konfee-pop{from{opacity:0}to{opacity:1}}
 .konfee-head{display:flex;align-items:center;justify-content:flex-end;gap:8px}
-.konfee-title{font-size:10px;letter-spacing:.16em;color:#ab8a68;font-weight:600;white-space:nowrap}
+.konfee-title{font-size:10.5px;letter-spacing:.16em;color:#ab8a68;font-weight:600;white-space:nowrap}
 .konfee-amount-row{display:flex;align-items:baseline;gap:3px;margin:3px 0 5px}
 .konfee-currency{font-size:13px;color:#8d7256;font-weight:600;transform:translateY(-1px)}
 .konfee-amount{font-size:24px;line-height:1;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
@@ -476,22 +493,23 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 .konfee-meter{margin:0}
 .konfee-today{margin:0 0 7px;font-size:15px;font-weight:600;color:#6f5a42;font-variant-numeric:tabular-nums}
 .konfee-today-tokens{opacity:.6}
-.konfee-schedule{margin:0 0 4px;font-size:9.5px;color:#a4886b;line-height:1.5}
+.konfee-schedule{margin:0 0 4px;font-size:10.5px;color:#a4886b;line-height:1.5}
 .konfee-schedule-note{opacity:.7}
 .konfee-track{height:5px;border-radius:999px;background:rgba(166,133,96,.18);overflow:hidden}
 .konfee-track i{display:block;height:100%;border-radius:999px;transition:width .6s ease}
 .konfee-track i.is-peak{background:linear-gradient(90deg,#eaa78f,#d0604a)}
 .konfee-track i.is-valley{background:linear-gradient(90deg,#a9cfae,#5f9a6d)}
-.konfee-meter-text{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:9.5px;color:#9b7f61;font-variant-numeric:tabular-nums}
+.konfee-meter-text{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:10.5px;color:#9b7f61;font-variant-numeric:tabular-nums}
 .konfee-divider{height:1px;margin:9px 0 8px;background:repeating-linear-gradient(90deg,rgba(163,131,94,.35) 0 4px,transparent 4px 8px)}
-.konfee-tag{flex:none;font-size:10px;padding:1.5px 7px;border-radius:999px;border:1px solid transparent;font-weight:600;letter-spacing:.03em}
+.konfee-tag{flex:none;font-size:10.5px;padding:1.5px 7px;border-radius:999px;border:1px solid transparent;font-weight:600;letter-spacing:.03em}
 .konfee-tag.is-peak{color:#b3503f;background:rgba(214,88,88,.13);border-color:rgba(214,88,88,.34)}
 .konfee-tag.is-valley{color:#4d7a5c;background:rgba(95,138,106,.15);border-color:rgba(95,138,106,.34)}
 .konfee-tag.is-cost{color:#b3503f;background:rgba(214,88,88,.12);border-color:rgba(214,88,88,.3)}
 .konfee-line{font-size:11px;line-height:1.55;color:#7c6752}
-.konfee-foot{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:9px;color:#a4886b}
+.konfee-foot{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:10px;color:#a4886b}
 .konfee-model{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.konfee-status{font-size:9.5px;color:#a4886b}
+.konfee-estimate{flex:none;align-self:center;font-size:9px;line-height:1.4;padding:0 4px;border:1px solid currentColor;border-radius:6px;opacity:.75}
+.konfee-status{font-size:10.5px;color:#a4886b}
 .konfee-status.tone-error{color:#c4563f}
 .konfee-spend{position:fixed;transform:translate(-50%,-100%);display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:rgba(56,44,32,.93);color:#fff6e7;font-size:11px;box-shadow:0 10px 22px rgba(40,28,16,.28);pointer-events:none;z-index:2147481912;white-space:nowrap;animation:konfee-spend-in .22s cubic-bezier(.2,1.4,.4,1)}
 .konfee-spend b{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -520,6 +538,7 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 .konfee-btn:hover{background:rgba(127,127,127,.08)}
 .konfee-btn.is-on{border-color:rgba(127,127,127,.6);background:rgba(127,127,127,.1)}
 .konfee-btn:disabled{opacity:.45;cursor:default}
+.konfee-root button:focus-visible,.konfee-root [role="button"]:focus-visible,.konfee-set button:focus-visible,.konfee-set select:focus-visible,.konfee-set input:focus-visible,.konfee-set textarea:focus-visible{outline:2px solid #7c5aa6;outline-offset:2px}
 .konfee-btn.is-empty{border-style:dashed}
 .konfee-note{font-size:11px;line-height:1.7;opacity:.55;margin:10px 0 0}
 .konfee-switch{position:relative;width:36px;height:20px;flex:none;border:0;border-radius:999px;background:rgba(127,127,127,.3);cursor:pointer;padding:0;transition:background .15s}
@@ -1692,6 +1711,7 @@ const FLASH_COOLDOWN_MS = 4000; // 任务栏闪烁冷却，避免同时多条请
 							),
 							h("div", { className: "konfee-foot" },
 								costMode ? h("span", { className: "konfee-model", title: cost.model || "" }, `${cost.model || "未知模型"} · ${formatTokenCount(cost.tokens)} tokens`) : null,
+								costMode && cost.provider && !/^deepseek/i.test(String(cost.provider)) ? h("span", { className: "konfee-estimate", title: "按 DeepSeek 官方价目估算，实际以 provider 账单为准" }, "估算") : null,
 								h("span", { className: `konfee-status tone-${costMode ? "ok" : status.tone}` },
 									costMode ? (cost.unpriced ? "该模型暂无价目，未计入今天" : `更新于 ${padClock(cost.at)}`) : status.text),
 							),
@@ -1869,6 +1889,9 @@ SKIN_PACK_ENABLED && packs.length > 1 ? h("div", { className: "konfee-set-row ko
 					editing ? h("div", {
 						className: "konfee-modal",
 						"data-konfee": "config-editor",
+						role: "dialog",
+						"aria-modal": "true",
+						"aria-label": "编辑配置",
 						onClick: (event) => { if (event.target === event.currentTarget) setEditing(false); },
 					},
 						h("div", { className: "konfee-modal-card" },
@@ -1891,6 +1914,9 @@ SKIN_PACK_ENABLED && packs.length > 1 ? h("div", { className: "konfee-set-row ko
 					historyOpen ? h("div", {
 						className: "konfee-modal",
 						"data-konfee": "history",
+						role: "dialog",
+						"aria-modal": "true",
+						"aria-label": "花费历史",
 						onClick: (event) => { if (event.target === event.currentTarget) setHistoryOpen(false); },
 					},
 						h("div", { className: "konfee-modal-card konfee-history-card" },
