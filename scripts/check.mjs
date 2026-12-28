@@ -17,6 +17,54 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const problems = [];
 const notes = [];
 
+// 轻量 semver 比较：只用于检查 dsh.compatibility 里标记的版本是否被 peer 范围接受
+function compareDshVersion(a, b) {
+	const parse = (value) => {
+		const [core, ...pre] = String(value).trim().split("-");
+		return { nums: core.split(".").map(Number), pre: pre.length ? pre.join("-").split(".") : [] };
+	};
+	const pa = parse(a);
+	const pb = parse(b);
+	for (let i = 0; i < 3; i += 1) {
+		const x = pa.nums[i] || 0;
+		const y = pb.nums[i] || 0;
+		if (x !== y) return x < y ? -1 : 1;
+	}
+	if (!pa.pre.length && !pb.pre.length) return 0;
+	if (!pa.pre.length) return 1;
+	if (!pb.pre.length) return -1;
+	const len = Math.max(pa.pre.length, pb.pre.length);
+	for (let i = 0; i < len; i += 1) {
+		const x = pa.pre[i];
+		const y = pb.pre[i];
+		if (x === undefined) return -1;
+		if (y === undefined) return 1;
+		const xn = /^\d+$/.test(x);
+		const yn = /^\d+$/.test(y);
+		if (xn && yn) {
+			const nx = Number(x);
+			const ny = Number(y);
+			if (nx !== ny) return nx < ny ? -1 : 1;
+		} else if (xn !== yn) return xn ? -1 : 1;
+		else if (x !== y) return x < y ? -1 : 1;
+	}
+	return 0;
+}
+
+function satisfiesDshRange(version, range) {
+	return String(range).split("||").some((clause) => {
+		const tokens = clause.trim().split(/\s+/).filter(Boolean);
+		if (!tokens.length) return false;
+		return tokens.every((token) => {
+			const match = /^(>=|<=|>|<|=)?(.+)$/.exec(token);
+			if (!match) return false;
+			const cmp = compareDshVersion(version, match[2]);
+			const op = match[1] || "=";
+			return op === ">=" ? cmp >= 0 : op === ">" ? cmp > 0 : op === "<=" ? cmp <= 0 : op === "<" ? cmp < 0 : cmp === 0;
+		});
+	});
+}
+
 async function mustExist(rel) {
 	try {
 		const info = await stat(join(root, rel));
@@ -174,6 +222,29 @@ try {
 	notes.push(`图包 ${[...ids].join("/")}（${packs.length} 个）`);
 } catch (error) {
 	problems.push(`packs.json 读取失败：${error.message}`);
+}
+
+// DSH 升级兼容性守卫：dsh.compatibility 标记为 compatible 的每个版本，都要被所有 @deepseek-ai/dsh-* peer 范围接受
+try {
+	const manifest = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+	const declared = manifest?.dsh?.compatibility?.dshReleases;
+	const peers = Object.entries(manifest.peerDependencies || {}).filter(([name]) => name.startsWith("@deepseek-ai/dsh"));
+	if (!declared || typeof declared !== "object") {
+		problems.push("package.json 缺少 dsh.compatibility.dshReleases");
+	} else {
+		const compatible = Object.entries(declared).filter(([, value]) => value === "compatible").map(([version]) => version);
+		if (!compatible.length) problems.push("dsh.compatibility.dshReleases 没有标记为 compatible 的版本");
+		for (const [name, range] of peers) {
+			for (const version of compatible) {
+				if (!satisfiesDshRange(version, range)) {
+					problems.push(`DSH 兼容性：dsh.compatibility 标记 ${version} 兼容，但 ${name} 的 peer 范围不接受它：${range}`);
+				}
+			}
+		}
+		notes.push(`DSH 兼容声明：${compatible.join(" / ")}`);
+	}
+} catch (error) {
+	problems.push(`DSH 兼容性检查失败：${error.message}`);
 }
 
 if (problems.length) {

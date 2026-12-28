@@ -23,6 +23,7 @@
 ### Phase 2 · CI（已完成）
 - `.github/workflows/ci.yml`：push main / PR 跑 build-client、check、单测。
 - `.github/workflows/release.yml` 已在 v0.34.5 建立。
+- ✅ DSH 兼容性守卫（2026-12-28）：`scripts/check.mjs` 校验 `dsh.compatibility.dshReleases` 中标记 compatible 的每个版本都被所有 `@deepseek-ai/dsh-*` peer 范围接受；防止 DSH 升级后插件被静默跳过。
 
 ### Phase 3 · 分发/安装链路（本机已完成，市场条目待更新）
 - 备份 profile 的 `package.json`、`pnpm-lock.yaml`。
@@ -62,3 +63,4 @@
 - 2026-12-23：Phase 1 完成；Phase 2 完成；Phase 3 本机 link 切换完成，市场条目 PR #25782 待合并；Phase 4 第一批完成（Toast + 提醒设置）；Phase 5-6 待排期。v0.35.0、v0.36.0 均已发布。
 - 2026-12-24：v0.38.0 发布；Phase 5 第一批（模型/token、首次引导）完成；历史花费/月度预算 v0.39.0 已提交；P1 大部分（峰谷提醒、暗色/减少动效、隐藏暂停轮询）v0.40.0 待验证；设置页常用项控件化/保存反馈已按要求撤回（暂缓，待确定可编辑范围）；市场 PR #25782 已合并到 v0.37.0。
 - 2026-12-24：P0 收尾——干净 profile 安装验收脚本通过（tgz→其他插件→卸载→重装→自检）；计费估算徽标；跨平台通知兜底；版权声明（NOTICE / THIRD_PARTY_NOTICES / README 素材与许可）已齐；v0.40.0 待发布。
+- 2026-12-28：DSH 升级到 0.4.0-rc.1 后插件被兼容性检查跳过；放宽两个 peer 范围并发布 v0.41.1，10:47:50 启动成功（`version: 0.41.1`, `ok: true`）；新增 DSH 兼容性 CI 守卫。
