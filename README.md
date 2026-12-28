@@ -91,7 +91,7 @@ DSH 上的《轻音少女》部费挂件：**原版大茶桌**当底座，五人
 - 可运行 `scripts/switch-profile-link.cmd`（会要求先完全退出 DSH；含备份、pnpm install、junction 校验、失败回滚）；
 - 之后改代码只需 `node scripts/build-client.mjs`；改宿主/客户端后重启 DSH。
 
-> 兼容性：支持 DSH `0.2.0-rc.1` ～ `0.3.x`（当前验证到 `0.3.0-rc.3`）。
+> 兼容性：支持 DSH `0.2.0-rc.1` ～ `0.4.x`（当前验证到 `0.4.0-rc.1`）。
 > DSH 大版本升级后如果插件显示 `incompatible-version`，检查 `package.json` 的 `peerDependencies` 范围是否覆盖当前版本。
 
 ### DSH Web
